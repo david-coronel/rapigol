@@ -1,0 +1,1957 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAPIGOL · fútbol de mesa</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background: radial-gradient(1200px 760px at 50% -8%, #40281a 0%, #231610 52%, #120b07 100%);
+  color:#f3e6d2;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  display:flex; justify-content:center;
+  padding:16px;
+}
+.wrap{width:min(1040px, 100%, max(480px, calc((100vh - 215px) * 5 / 3))); display:flex; flex-direction:column; gap:12px}
+header{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.brand{display:flex; align-items:baseline; gap:10px; margin-right:auto}
+.logo{font-family: Georgia, "Times New Roman", serif; font-size:30px; font-weight:700; letter-spacing:.16em; color:#f7e9cf; line-height:1}
+.logo em{font-style:normal; color:#e9b96a}
+.sub{font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:#b9986f; white-space:nowrap}
+.score{display:flex; align-items:center; gap:8px; background:rgba(8,4,1,.42); border:1px solid rgba(255,214,150,.16); border-radius:12px; padding:5px 12px}
+.team{display:flex; align-items:center; gap:7px; padding:4px 8px; border-radius:9px; opacity:.5; transition:opacity .25s, background .25s}
+.team.active{opacity:1; background:rgba(255,228,175,.09)}
+.chip{width:17px; height:17px; border-radius:50%; box-shadow: inset 0 0 0 2px rgba(255,240,214,.85), 0 1px 3px rgba(0,0,0,.5); display:inline-block}
+.chip.cel{background: repeating-linear-gradient(90deg, #5fb0dc 0 4px, #f4f8fb 4px 8px)}
+.chip.roj{background: linear-gradient(135deg, #cf4a33 0 58%, #f7ead6 58% 72%, #cf4a33 72%)}
+.tname{font-size:12px; font-weight:700; letter-spacing:.16em}
+.num{font-family: Georgia, "Times New Roman", serif; font-size:30px; font-weight:700; line-height:1; min-width:22px; text-align:center}
+.dash{opacity:.45; font-size:20px}
+.ctrls{display:flex; gap:8px; flex-wrap:wrap}
+button{font:inherit; font-size:13px; color:#f6e7cc; background:rgba(255,228,175,.07); border:1px solid rgba(255,214,150,.24); padding:8px 12px; border-radius:10px; cursor:pointer; transition:background .15s, border-color .15s}
+button:hover{background:rgba(255,228,175,.16); border-color:rgba(255,214,150,.45)}
+button:active{transform: translateY(1px)}
+button:focus-visible{outline:2px solid #e9b96a; outline-offset:2px}
+.stage{position:relative; border-radius:16px; overflow:hidden; box-shadow: 0 26px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,220,160,.10); background:#c9a066}
+canvas{display:block; width:100%; height:auto; aspect-ratio:1000 / 600; touch-action:none; -webkit-user-select:none; user-select:none}
+.overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s ease; padding:16px}
+.overlay.show{opacity:1; background: radial-gradient(ellipse at center, rgba(16,8,3,.62) 0%, rgba(16,8,3,.30) 45%, rgba(16,8,3,0) 75%)}
+.overlay .big{font-family: Georgia, "Times New Roman", serif; font-weight:700; font-size:clamp(44px, 9vw, 104px); letter-spacing:.04em; line-height:1; text-shadow: 0 6px 26px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.6)}
+.overlay .sub{font-size:clamp(14px, 2.2vw, 22px); letter-spacing:.14em; color:#f4e8d2; text-transform:uppercase; text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.overlay .big.win{font-size:clamp(30px, 5.6vw, 66px); letter-spacing:.01em}
+.overlay .big.out{font-size:clamp(28px, 5vw, 62px); letter-spacing:.01em}
+.overlay .again{pointer-events:auto; font-size:15px; padding:10px 20px; margin-top:10px; font-weight:600; color:#fff4de; background:rgba(22,13,6,.78); border-color:rgba(255,220,160,.6); box-shadow:0 6px 22px rgba(0,0,0,.45)}
+.overlay .again:hover{background:rgba(40,24,10,.9)}
+.forms{display:flex; gap:10px 18px; flex-wrap:wrap; align-items:center}
+.fteam{display:inline-flex; align-items:center; gap:6px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700}
+.fteam.cel{color:#8fd0f0}
+.fteam.roj{color:#f0997f}
+.forms select{font:inherit; font-size:13px; letter-spacing:normal; text-transform:none; font-weight:700; color:#f6e7cc; background:rgba(8,4,1,.55); border:1px solid rgba(255,214,150,.28); border-radius:9px; padding:5px 8px; cursor:pointer}
+.forms select:hover{border-color:rgba(255,214,150,.5)}
+.forms option{background:#231610; color:#f3e6d2}
+.fhint{font-size:11px; color:#a98d6a}
+.bench{display:flex; gap:10px 22px; flex-wrap:wrap; align-items:center; padding:8px 10px; background:rgba(8,4,1,.35); border:1px solid rgba(255,214,150,.14); border-radius:12px}
+.bteam{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.blbl{font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:#b9986f}
+.bchip{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; padding:5px 9px; border-radius:10px; background:rgba(8,4,1,.5); border:1px solid rgba(255,214,150,.22); color:#f6e7cc}
+.bchip.cel{border-color:rgba(95,176,220,.55)}
+.bchip.roj{border-color:rgba(212,80,58,.6)}
+.bchip .micro{display:inline-block; width:32px; height:6px; border-radius:3px; background:rgba(0,0,0,.55); overflow:hidden}
+.bchip .micro i{display:block; height:100%; border-radius:3px}
+.bchip.dead{opacity:.42; pointer-events:none}
+.bchip.sel{background:rgba(255,228,175,.22); border-color:#ffdf9e; box-shadow:0 0 0 2px rgba(255,223,158,.4)}
+.rplbar{display:none; gap:6px 8px; flex-wrap:wrap; align-items:center; padding:8px 10px; background:rgba(8,4,1,.42); border:1px solid rgba(255,214,150,.2); border-radius:12px}
+body.replay .rplbar{display:flex}
+body.replay .bench{display:none}
+body.replay .ctrls button:not(#btnReplay){opacity:.35; pointer-events:none}
+body.replay .forms select{opacity:.35; pointer-events:none}
+.rplbar .rb{font-size:15px; padding:5px 10px; border-radius:9px; min-width:38px; line-height:1.25}
+.rplbar .rb.play{min-width:46px; font-weight:700; background:rgba(255,228,175,.16)}
+.rplbar .rb.exit{margin-left:auto; font-size:13px}
+.rplbar .rtxt{font-size:12px; color:#e8d6b8; min-width:132px; white-space:nowrap}
+.rplbar input[type=range]{flex:1 1 160px; min-width:110px; accent-color:#e9b96a; cursor:pointer; height:22px}
+.rplbar .rpick{display:inline-flex; align-items:center; gap:5px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:#b9986f}
+.rplbar select{font:inherit; font-size:12.5px; text-transform:none; letter-spacing:normal; font-weight:700; color:#f6e7cc; background:rgba(8,4,1,.55); border:1px solid rgba(255,214,150,.28); border-radius:9px; padding:5px 7px; cursor:pointer; max-width:330px}
+.rplbar label.rpick.wide{flex:1 1 230px; min-width:150px}
+.rplbar label.rpick.wide select{width:100%; max-width:none}
+.rplbar option{background:#231610; color:#f3e6d2}
+footer{display:flex; flex-direction:column; gap:4px}
+.turn{margin:0; font-size:15px; color:#f4e4c8}
+.note{margin:0; font-size:12px; color:#a98d6a}
+@media (max-width:640px){ .logo{font-size:22px} .sub{display:none} .num{font-size:24px} }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="brand">
+      <span class="logo">RAPI<em>GOL</em></span>
+      <span class="sub">fútbol de mesa</span>
+    </div>
+    <div class="score" aria-label="marcador">
+      <div class="team active" id="tm0"><span class="chip cel"></span><span class="tname">CELESTE</span><span class="num" id="sc0">0</span></div>
+      <span class="dash">–</span>
+      <div class="team" id="tm1"><span class="num" id="sc1">0</span><span class="tname">ROJO</span><span class="chip roj"></span></div>
+    </div>
+    <div class="ctrls">
+      <button id="btnMode" title="Cambiar modo de juego">1 jug. vs CPU</button>
+      <button id="btnSound" title="Prender o apagar el sonido">♪ sonido: sí</button>
+      <button id="btnWalls" title="Paredes de la cancha: puestas, la pelota rebota; sacadas, se va afuera">Paredes: no</button>
+      <button id="btnCtrl" title="Control alternativo: arrastrar la ficha, o 3 clics (jugador → dirección → potencia)">Control: arrastre</button>
+      <button id="btnReset" title="Empezar la partida de nuevo">Reiniciar</button>
+      <button id="btnReplay" title="Volver a ver una partida guardada: reproducir, pausar, retroceder jugada por jugada">🎬 Repetición</button>
+    </div>
+  </header>
+
+  <div class="forms">
+    <span class="fteam cel"><span class="chip cel"></span>CELESTE <select id="form0" title="Formación de CELESTE"></select></span>
+    <span class="fteam roj"><span class="chip roj"></span>ROJO <select id="form1" title="Formación de ROJO"></select></span>
+    <span class="fhint">cambiar la formación arranca una partida nueva</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="1000" height="600" aria-label="Mesa de juego Rapigol"></canvas>
+    <div class="overlay" id="ov" aria-live="polite"></div>
+  </div>
+
+  <div class="bench" id="bench" aria-label="Banco de suplentes"></div>
+
+  <div class="rplbar" id="rplBar" aria-label="Repetición">
+    <button class="rb" id="rbStart" title="Volver al saque (inicio de la partida)">⏮</button>
+    <button class="rb" id="rbPrev" title="Jugada anterior (←)">⏪</button>
+    <button class="rb play" id="rbPlay" title="Reproducir / pausar (espacio)">▶</button>
+    <button class="rb" id="rbNext" title="Jugada siguiente (→)">⏩</button>
+    <button class="rb" id="rbEnd" title="Ir al final de la partida">⏭</button>
+    <input type="range" id="rplTime" min="0" max="0" step="1" value="0" title="Jugada a la que ir">
+    <span class="rtxt" id="rplInfo">—</span>
+    <label class="rpick wide" title="Partida guardada que se está viendo"><select id="rplPick" aria-label="Partida guardada"></select></label>
+    <label class="rpick" title="Velocidad de la repetición">Vel. <select id="rplSpeed"><option value="0.25">×0,25</option><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
+    <button class="rb exit" id="rbExit" title="Salir de la repetición y volver a jugar">Salir</button>
+  </div>
+
+  <footer>
+    <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia (con la barra roja pega la mitad) · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+  </footer>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ════════════════════ Constantes ════════════════════ */
+const W = 1000, H = 600;
+const PITCH = { x: 70, y: 70, w: 860, h: 460 };
+const MOUTH = { top: 228, bot: 372 };
+const GOAL_DEPTH = 52;
+const R_FICHA = 15, R_KEEPER = 21, R_BALL = 7.5, R_POST = 4;
+const M_FICHA = 3, M_BALL = 1;
+const E_PIECE = 0.92, E_BALL = 0.94, E_WALL = 0.78, E_POST = 0.86;
+const FR_PIECE = 2.0, FR_BALL = 1.35;        // rozamiento: v(x) = v0 − FR·x (por tramo)
+const DRAG_FULL = 200, VMIN = 350, VMAX = 1500;
+const STOP_V = 9, DT = 1 / 120, WIN_SCORE = 5;
+/* Cansancio: cada ficha de campo tiene su energía (0..1). Al patear gasta según el esfuerzo,
+   y con poca energía pega más suave (EN_FAT = fracción de potencia que conserva agotada).
+   Las que no patean descansan un poco al cambiar el turno. */
+const EN_FAT = 0.5, EN_COST_MIN = 0.05, EN_COST_MAX = 0.25, EN_REST = 0.03;
+const TEAMS = [
+  { name: 'CELESTE', color: '#5fb0dc', dark: '#1f587a' },
+  { name: 'ROJO',    color: '#d4503a', dark: '#6e1c10' }
+];
+/* Plantel: 1 arquero + 10 de campo (2..11) + 4 suplentes (12..15). */
+const SUPLENTES = [12, 13, 14, 15];
+/* Formaciones clásicas: puestos [x, y, número]. El primero es el arquero (x = 100); el número va
+   de arriba hacia abajo en cada línea. CELESTE ataca a la derecha y ROJO es el espejo en x (W − x).
+   La 4-3-3 es el planteo 1 · 3-6-2-4 · 10-5-8 · 11-9-7 (10 fichas + arquero por bando). */
+function linea(x, ys, nums){ return ys.map((y, i) => [x, y, nums[i]]); }
+const FORMATIONS = [
+  { name: '4-3-3', slots: [
+    [100, 300, 1],
+    ...linea(220, [150, 250, 350, 450], [3, 6, 2, 4]),
+    ...linea(352, [195, 300, 405], [10, 5, 8]),
+    ...linea(452, [218, 300, 382], [11, 9, 7])
+  ]},
+  { name: '4-4-2', slots: [
+    [100, 300, 1],
+    ...linea(220, [150, 250, 350, 450], [2, 5, 6, 3]),
+    ...linea(350, [140, 245, 355, 460], [7, 4, 8, 11]),
+    ...linea(455, [232, 368], [10, 9])
+  ]},
+  { name: '3-5-2', slots: [
+    [100, 300, 1],
+    ...linea(220, [190, 300, 410], [2, 5, 3]),
+    ...linea(375, [125, 212, 300, 388, 475], [7, 4, 8, 6, 11]),
+    ...linea(465, [235, 365], [10, 9])
+  ]},
+  { name: '4-2-3-1', slots: [
+    [100, 300, 1],
+    ...linea(210, [150, 250, 350, 450], [2, 5, 6, 3]),
+    ...linea(305, [240, 360], [4, 8]),
+    ...linea(395, [145, 300, 455], [7, 10, 11]),
+    ...linea(458, [300], [9])
+  ]},
+  { name: '5-3-2', slots: [
+    [100, 300, 1],
+    ...linea(205, [110, 205, 300, 395, 490], [2, 5, 6, 4, 3]),
+    ...linea(370, [195, 300, 405], [7, 8, 11]),
+    ...linea(460, [235, 365], [10, 9])
+  ]}
+];
+/* Números de la formación, en el mismo orden que los puestos: plantel inicial en cancha. */
+function formNums(fi){ return FORMATIONS[fi].slots.map(s => s[2]); }
+
+/* ════════════════════ Utilidades ════════════════════ */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function segDist(ax, ay, bx, by, px, py){
+  const vx = bx - ax, vy = by - ay, L2 = vx*vx + vy*vy || 1e-9;
+  let t = ((px - ax)*vx + (py - ay)*vy) / L2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + vx*t), py - (ay + vy*t));
+}
+function rayLen(x, y, ux, uy){
+  let t = Infinity;
+  if (ux >  1e-9) t = Math.min(t, (PITCH.x + PITCH.w - x) / ux);
+  else if (ux < -1e-9) t = Math.min(t, (PITCH.x - x) / ux);
+  if (uy >  1e-9) t = Math.min(t, (PITCH.y + PITCH.h - y) / uy);
+  else if (uy < -1e-9) t = Math.min(t, (PITCH.y - y) / uy);
+  return Math.max(0, t);
+}
+
+/* ════════════════════ Estado ════════════════════ */
+const cv = document.getElementById('cv');
+const stageEl = document.getElementById('stage');
+const ov = document.getElementById('ov');
+const sc0 = document.getElementById('sc0'), sc1 = document.getElementById('sc1');
+const tm0 = document.getElementById('tm0'), tm1 = document.getElementById('tm1');
+const turnEl = document.getElementById('turn');
+const btnMode = document.getElementById('btnMode');
+const btnSound = document.getElementById('btnSound');
+const btnWalls = document.getElementById('btnWalls');
+const btnCtrl = document.getElementById('btnCtrl');
+const benchEl = document.getElementById('bench');
+const btnReset = document.getElementById('btnReset');
+const formSel = [document.getElementById('form0'), document.getElementById('form1')];
+const btnReplay = document.getElementById('btnReplay');
+const rbStart = document.getElementById('rbStart'), rbPrev = document.getElementById('rbPrev'), rbPlay = document.getElementById('rbPlay');
+const rbNext = document.getElementById('rbNext'), rbEnd = document.getElementById('rbEnd'), rbExit = document.getElementById('rbExit');
+const rplTime = document.getElementById('rplTime'), rplInfo = document.getElementById('rplInfo');
+const rplPick = document.getElementById('rplPick'), rplSpeed = document.getElementById('rplSpeed');
+
+const opts = { mode: 'vs', muted: false, walls: false, clicks: false, form: [0, 0] };
+// mode: 'vs' = 1 jugador contra la CPU · 'two' = 2 jugadores · 'auto' = la CPU juega contra sí misma
+// walls:false → la pelota puede irse afuera · clicks:true → control de 3 clics (en vez de arrastrar)
+// form: índice de la formación de cada equipo (0 = 4-3-3)
+
+/* Las opciones elegidas (paredes, control, sonido, modo y formaciones) quedan guardadas en el cliente. */
+const LS_KEY = 'rapigol.opts.v1';
+function saveOpts(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(opts)); } catch (e) {}
+}
+function loadOpts(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (!o || typeof o !== 'object') return;
+    for (const k of ['muted', 'walls', 'clicks']) if (typeof o[k] === 'boolean') opts[k] = o[k];
+    if (o.mode === 'vs' || o.mode === 'two' || o.mode === 'auto') opts.mode = o.mode;
+    else if (typeof o.twoPlayer === 'boolean') opts.mode = o.twoPlayer ? 'two' : 'vs';   // formato viejo
+    if (Array.isArray(o.form)){
+      for (let t = 0; t < 2; t++){
+        const v = o.form[t];
+        if (Number.isInteger(v) && v >= 0 && v < FORMATIONS.length) opts.form[t] = v;
+      }
+    }
+  } catch (e) {}
+}
+loadOpts();
+/* ¿A este equipo lo maneja la computadora? (en 'auto' los dos son CPU) */
+function isCPU(team){ return opts.mode === 'auto' || (opts.mode === 'vs' && team === 1); }
+
+/* ════════════════════ Grabación y repetición ════════════════════
+   Cada partida se guarda como la lista de jugadas: tiros (ficha, dirección, potencia y si había
+   paredes) y cambios de suplentes. La física es determinista, así que aplicar esas mismas jugadas
+   reproduce la partida idéntica: se puede ver, pausar, retroceder jugada por jugada o adelantarla.
+   Los tiros de la IA quedan grabados con el ruido que sacó en su momento, así que no hace falta
+   reproducir el azar. */
+const MATCH_KEY = 'rapigol.matches.v1';
+const MAX_SAVED = 30;
+let SAVED = [];        // partidas guardadas (la más reciente primero)
+let REC = null;        // grabación de la partida en curso
+let RPD = null;        // reproductor de repetición (null = jugando normal)
+
+function loadSaved(){
+  try {
+    const a = JSON.parse(localStorage.getItem(MATCH_KEY) || '[]');
+    SAVED = Array.isArray(a) ? a.filter(m => m && Array.isArray(m.events) && m.form) : [];
+  } catch (e){ SAVED = []; }
+}
+loadSaved();
+function persistSaved(){ try { localStorage.setItem(MATCH_KEY, JSON.stringify(SAVED)); } catch (e){} }
+function savedLabel(m){
+  const t = new Date(m.ts || Date.now()), p2 = n => String(n).padStart(2, '0');
+  const modo = m.mode === 'two' ? '2 jug.' : m.mode === 'auto' ? 'CPU vs CPU' : 'vs CPU';
+  const sc = (m.score || [0, 0]).join('–');
+  const res = m.partial ? 'en curso ' + sc : (m.winner === 0 ? 'CELESTE ' : 'ROJO ') + sc;
+  return p2(t.getDate()) + '/' + p2(t.getMonth() + 1) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes())
+       + ' · ' + res + ' · ' + FORMATIONS[m.form[0]].name + '/' + FORMATIONS[m.form[1]].name + ' · ' + modo;
+}
+/* Arranca una grabación nueva (los tiros y los cambios se agregan solos desde shoot/doSub). */
+function startRec(){
+  REC = { form: opts.form.slice(), walls: !!opts.walls, mode: opts.mode, ts: Date.now(), score: [0, 0], winner: -1, partial: false, events: [] };
+}
+/* Partida terminada: queda guardada en el cliente para repetirla cuando se quiera. */
+function saveMatch(rec){
+  rec.partial = false; rec.score = G.score.slice(); rec.winner = G.winner;
+  SAVED.unshift(rec);
+  if (SAVED.length > MAX_SAVED) SAVED.length = MAX_SAVED;
+  persistSaved();
+  updateReplayUI();
+}
+
+/* ── Reproductor ── */
+function replayEnter(idx){
+  // una partida a medias con tiros se guarda como "en curso" para poder verla también
+  if (REC && REC.events.some(e => e.t === 'shot')){
+    REC.partial = true; REC.score = G.score.slice(); REC.ts = Date.now();
+    SAVED = SAVED.filter(m => !m.partial);
+    SAVED.unshift(REC);
+    persistSaved();
+  }
+  REC = null;
+  if (!SAVED.length){ updateReplayUI(); return; }
+  const i = (idx == null) ? 0 : clamp(idx | 0, 0, SAVED.length - 1);
+  replayOpen(SAVED[i]);
+}
+function replayOpen(rec){
+  if (!rec) return;
+  if (!RPD) RPD = { saved: { form: opts.form.slice(), walls: opts.walls }, speed: 1 };
+  RPD.rec = rec; RPD.at = 0; RPD.shotIdx = 0; RPD.running = false; RPD.cache = [];
+  RPD.total = rec.events.reduce((n, e) => n + (e.t === 'shot' ? 1 : 0), 0);
+  opts.walls = rec.walls ? true : false;
+  opts.form = rec.form.slice();
+  document.body.classList.add('replay');
+  hideOverlay();
+  replaySeek(0);
+}
+function replayExit(){
+  if (!RPD) return;
+  const sv = RPD.saved;
+  RPD = null;
+  document.body.classList.remove('replay');
+  opts.form = sv.form.slice(); opts.walls = sv.walls;
+  hideOverlay();
+  newMatch();                      // partida nueva normal (y a grabar de nuevo)
+  updateReplayUI(); updateHUD();
+}
+/* Corre el motor (sin IA, sin grabar) hasta el próximo punto de decisión o el final. */
+function driveToBoundary(){
+  let guard = 0;
+  while (guard++ < 400000){
+    if (G.state === 'aim' || G.state === 'cpu' || G.state === 'over') return;
+    tickEngine(G.state === 'sim' ? 1 / 60 : 2);      // 'goal' y 'out' son solo una pausa
+  }
+}
+/* Foto del estado del motor (para no tener que rehacer la partida entera al retroceder). */
+function snapState(){
+  return {
+    pieces: G.pieces.map(p => ({ team: p.team, keeper: p.keeper, num: p.num, x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: p.r, m: p.m, kind: p.kind })),
+    ball: { x: G.ball.x, y: G.ball.y, vx: G.ball.vx, vy: G.ball.vy },
+    turn: G.turn, score: G.score.slice(), state: G.state, winner: G.winner, goalTeam: G.goalTeam,
+    goalTimer: G.goalTimer, outTimer: G.outTimer, overTimer: G.overTimer, simTime: G.simTime,
+    keep: G.keep, keepWhy: G.keepWhy, lastShooter: G.lastShooter, shot: G.shot ? { ...G.shot } : null,
+    st: [G.st[0].slice(), G.st[1].slice()], xi: [G.xi[0].slice(), G.xi[1].slice()]
+  };
+}
+function restoreSnap(s){
+  G.pieces = s.pieces.map(p => ({ ...p }));
+  G.ball.x = s.ball.x; G.ball.y = s.ball.y; G.ball.vx = s.ball.vx; G.ball.vy = s.ball.vy;
+  G.turn = s.turn; G.score = s.score.slice(); G.state = s.state; G.winner = s.winner; G.goalTeam = s.goalTeam;
+  G.goalTimer = s.goalTimer; G.outTimer = s.outTimer; G.overTimer = s.overTimer; G.simTime = s.simTime;
+  G.keep = s.keep; G.keepWhy = s.keepWhy; G.lastShooter = s.lastShooter;
+  G.shot = s.shot ? { ...s.shot } : null;
+  G.st[0] = s.st[0].slice(); G.st[1] = s.st[1].slice();
+  G.xi[0] = s.xi[0].slice(); G.xi[1] = s.xi[1].slice();
+  G.drag = null; G.sel = null; G.subSel = null; G.hover = -1;
+  acc = 0;
+}
+/* Vuelve al saque y rehace la partida hasta dejar todo listo para el tiro número k.
+   Guarda una foto en cada frontera (entre jugada y jugada): así retroceder o arrastrar la barra
+   solo rehace la última jugada en vez de toda la partida. */
+function replaySeek(k){
+  const R = RPD; if (!R) return;
+  k = clamp(Math.round(+k || 0), 0, R.total);
+  R.running = false;
+  R.cache = R.cache || [];
+  // punto de partida: la foto ya calculada más cercana que no se pase de k
+  let base = null;
+  for (const c of R.cache) if (c.k <= k && (!base || c.k > base.k)) base = c;
+  if (!base){
+    opts.walls = R.rec.walls ? true : false;
+    newMatch();                                   // saque, 0-0, energías al tope (no graba: RPD existe)
+    R.cache = [{ k: 0, at: 0, walls: opts.walls, snap: snapState() }];
+    R.at = 0; R.shotIdx = 0;
+  } else {
+    R.cache = R.cache.filter(c => c.k <= base.k);
+    restoreSnap(base.snap);
+    R.at = base.at; R.shotIdx = base.k; opts.walls = base.walls;
+  }
+  // avanzar jugada por jugada hasta k, guardando una foto en cada frontera
+  while (R.shotIdx < k){
+    const ev = R.rec.events[R.at];
+    if (!ev || G.state === 'over') break;
+    if (ev.t === 'sub'){ R.at++; doSub(ev.team, ev.num, ev.i); continue; }
+    R.at++; R.shotIdx++;
+    opts.walls = ev.w ? true : false;
+    shoot(ev.i, ev.ux, ev.uy, ev.v);
+    driveToBoundary();
+    R.cache.push({ k: R.shotIdx, at: R.at, walls: opts.walls, snap: snapState() });
+  }
+  if (G.state === 'over') showWin(); else hideOverlay();
+  updateReplayUI(); updateHUD();
+}
+/* Un cuadro de reproducción: aplica la próxima jugada grabada o deja correr el motor. */
+function replayStep(dtR){
+  const R = RPD;
+  if (!R) return;
+  // recién llegado a una frontera: guardar la foto del punto para poder volver a él al instante
+  if ((G.state === 'aim' || G.state === 'cpu') && R.cache && R.cache.length && R.cache[R.cache.length - 1].k < R.shotIdx){
+    R.cache.push({ k: R.shotIdx, at: R.at, walls: opts.walls, snap: snapState() });
+  }
+  if (G.state === 'over'){ if (R.running){ R.running = false; updateReplayUI(); updateHUD(); } return; }
+  if (R.running && (G.state === 'aim' || G.state === 'cpu')){
+    const ev = R.rec.events[R.at];
+    if (!ev){ R.running = false; updateReplayUI(); updateHUD(); return; }
+    R.at++;
+    if (ev.t === 'sub'){ doSub(ev.team, ev.num, ev.i); updateReplayUI(); return; }
+    R.shotIdx++;
+    opts.walls = ev.w ? true : false;
+    shoot(ev.i, ev.ux, ev.uy, ev.v);
+    updateReplayUI(); updateHUD();
+    return;
+  }
+  if (!R.running) return;                            // en pausa no corre nada
+  const st = G.state;
+  tickEngine(dtR * R.speed);
+  if (G.state === 'over') R.running = false;      // se terminó: el botón vuelve a quedar en ▶ (y reinicia)
+  if (G.state !== st){ updateReplayUI(); updateHUD(); }
+}
+function replayToggle(){
+  if (!RPD) return;
+  if (RPD.running) RPD.running = false;
+  else {
+    if (G.state === 'over') replaySeek(0);          // si ya terminó, vuelve a empezar
+    RPD.running = !(RPD.at >= RPD.rec.events.length && (G.state === 'aim' || G.state === 'cpu'));
+    if (G.state === 'over') RPD.running = false;
+  }
+  updateReplayUI(); updateHUD();
+}
+/* dir −1: jugada anterior · +1: jugada siguiente (si la jugada está a medias, la completa/rebobina) */
+function replayJump(dir){
+  if (!RPD) return;
+  const boundary = G.state === 'aim' || G.state === 'cpu' || G.state === 'over';
+  replaySeek(RPD.shotIdx + (dir < 0 ? -1 : (boundary ? 1 : 0)));
+}
+let rplMemoPick = '', rplMemoInfo = '', rplMemoPlay = '';
+function updateReplayUI(){
+  btnReplay.disabled = SAVED.length === 0;
+  btnReplay.textContent = SAVED.length ? '🎬 Repetición (' + SAVED.length + ')' : '🎬 Repetición';
+  btnReplay.title = SAVED.length ? 'Volver a ver una partida guardada: reproducir, pausar, retroceder jugada por jugada'
+                                 : 'Todavía no hay partidas guardadas: al terminar una se guarda sola';
+  if (!RPD) return;
+  const R = RPD;
+  const sig = SAVED.map(m => (m.ts || 0) + (m.partial ? 'p' : 'f')).join(',');
+  if (rplMemoPick !== sig){
+    rplMemoPick = sig;
+    rplPick.innerHTML = SAVED.map((m, i) => '<option value="' + i + '">' + savedLabel(m) + '</option>').join('');
+  }
+  const ix = SAVED.indexOf(R.rec);
+  if (ix >= 0 && +rplPick.value !== ix) rplPick.value = String(ix);
+  if (rplTime.max !== String(R.total)) rplTime.max = String(R.total);
+  if (+rplTime.value !== R.shotIdx) rplTime.value = String(R.shotIdx);
+  const info = 'Jugada ' + R.shotIdx + ' / ' + R.total + ' · ' + G.score[0] + '–' + G.score[1];
+  if (rplMemoInfo !== info){ rplMemoInfo = info; rplInfo.textContent = info; }
+  const play = R.running ? '⏸' : '▶';
+  if (rplMemoPlay !== play){ rplMemoPlay = play; rbPlay.textContent = play; }
+}
+const G = {
+  pieces: [],
+  ball: { x: 500, y: 300, vx: 0, vy: 0, r: R_BALL, m: M_BALL, kind: 'ball' },
+  turn: 0, score: [0, 0], state: 'aim', winner: -1, goalTeam: 0, goalTimer: 0,
+  drag: null, hover: -1, simTime: 0, cpuTimer: 0, outTimer: 0,
+  ptr: null, sel: null,          // control de 3 clics: último punto del puntero y jugada a medias
+  st: [Array(16).fill(1), Array(16).fill(1)],   // energía [equipo][número] (1..15), 1 = fresco, 0 = agotado
+  xi: [formNums(opts.form[0]), formNums(opts.form[1])],   // números en cancha por puesto (0 = arco)
+  subSel: null,                                 // suplente elegido para el cambio
+  lastShooter: -1,
+  overTimer: 0,
+  shot: null, keep: false, keepWhy: ''
+};
+
+/* Energía de una ficha (el arquero no se cansa) y multiplicador de potencia por cansancio. */
+function energyOf(p){ return p.keeper ? 1 : G.st[p.team][p.num]; }
+function setEnergy(p, e){ if (!p.keeper) G.st[p.team][p.num] = clamp(e, 0, 1); }
+function fatMult(p){ return EN_FAT + (1 - EN_FAT) * energyOf(p); }
+/* Velocidad "nominal" que hay que pedirle a shoot() para que, con el cansancio, la ficha salga a vEf. */
+function rawFor(p, vEf){ const fm = fatMult(p); return vEf <= VMIN ? vEf : VMIN + (vEf - VMIN) / fm; }
+
+/* Suplentes de un equipo: los números del plantel que no están en cancha. */
+function benchOf(team){
+  const out = [];
+  for (let n = 2; n <= 15; n++) if (!G.xi[team].includes(n)) out.push(n);
+  return out;
+}
+function subPick(num){
+  if (RPD) return;
+  const team = G.turn;
+  if (G.state !== 'aim' || isCPU(team)) return;
+  if (!benchOf(team).includes(num)) return;
+  G.subSel = (G.subSel && G.subSel.team === team && G.subSel.num === num) ? null : { team, num };
+  G.sel = null;                                    // si estaba armando un tiro con los 3 clics, se descarta
+  sfx(0.12);
+  updateHUD();
+}
+/* Cambio: el suplente numSub entra por el titular de la ficha i (el que sale va al banco). */
+function doSub(team, numSub, i){
+  const p = G.pieces[i];
+  if (!p || p.team !== team || p.keeper) return false;
+  if (!benchOf(team).includes(numSub)) return false;
+  G.xi[team][i - team * 11] = numSub;
+  p.num = numSub;
+  if (REC && !RPD) REC.events.push({ t: 'sub', team, num: numSub, i });
+  if (G.subSel && G.subSel.team === team) G.subSel = null;
+  sfx(0.16);
+  updateHUD();
+  return true;
+}
+/* Con un suplente elegido, el clic busca al titular de campo que sale. Devuelve true si hizo el cambio. */
+function subClick(pt){
+  if (!G.subSel) return false;
+  let best = -1, bd = R_FICHA + 18;
+  G.pieces.forEach((p, i) => {
+    if (p.team !== G.turn || p.keeper) return;
+    const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+    if (d < bd){ bd = d; best = i; }
+  });
+  if (best < 0) return false;
+  return doSub(G.turn, G.subSel.num, best);
+}
+/* La IA hace cambios cuando se le cansan los titulares. */
+function cpuSubs(team){
+  for (let k = 0; k < 4; k++){
+    let wi = -1, we = 0.5;
+    G.pieces.forEach((p, i) => { if (p.team === team && !p.keeper && energyOf(p) < we){ we = energyOf(p); wi = i; } });
+    if (wi < 0) break;
+    let bs = -1, be = Math.max(we + 0.05, 0.4);
+    for (const n of benchOf(team)){ if (G.st[team][n] > be){ be = G.st[team][n]; bs = n; } }
+    if (bs < 0) break;
+    doSub(team, bs, wi);
+  }
+}
+/* Dibuja los chips del banco (número + energía) en la barra de abajo. */
+function renderBench(){
+  let h = '';
+  for (let t = 0; t < 2; t++){
+    const bench = benchOf(t);
+    const act = !RPD && G.state === 'aim' && G.turn === t && !isCPU(t);
+    h += '<div class="bteam"><span class="blbl">Banco ' + TEAMS[t].name + '</span>';
+    for (const n of bench){
+      const en = G.st[t][n];
+      const sel = G.subSel && G.subSel.team === t && G.subSel.num === n;
+      h += '<button class="bchip ' + (t === 0 ? 'cel' : 'roj') + (sel ? ' sel' : '') + (act ? '' : ' dead')
+         + '" data-t="' + t + '" data-n="' + n + '" title="Suplente ' + n + ' · energía ' + Math.round(en * 100) + '%">'
+         + n + '<span class="micro"><i style="width:' + Math.round(en * 100) + '%;background:hsl('
+         + Math.round(4 + 118 * en) + ',85%,' + Math.round(38 + 16 * en) + '%)"></i></span></button>';
+    }
+    h += '</div>';
+  }
+  benchEl.innerHTML = h;
+}
+
+function layout(){
+  G.pieces = [];
+  for (let t = 0; t < 2; t++){
+    const slots = FORMATIONS[opts.form[t]].slots;
+    slots.forEach((s, k) => {
+      const keeper = k === 0;                       // el primer puesto es el arco
+      const num = G.xi[t][k];
+      G.pieces.push({
+        team: t, keeper, num,
+        x: t === 0 ? s[0] : W - s[0], y: s[1], vx: 0, vy: 0,
+        r: keeper ? R_KEEPER : R_FICHA,
+        m: keeper ? Infinity : M_FICHA,
+        kind: keeper ? 'keeper' : 'ficha'
+      });
+    });
+  }
+  G.ball.x = 500; G.ball.y = 300; G.ball.vx = 0; G.ball.vy = 0;
+}
+
+/* ════════════════════ Física ════════════════════ */
+let lastSfx = 0;
+
+function collide(a, b, e){
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const rr = a.r + b.r, d2 = dx*dx + dy*dy;
+  if (d2 >= rr*rr || d2 < 1e-12) return;
+  // ¿la pelota toca una ficha? La posesión es del ÚLTIMO equipo que la toca.
+  if (G.shot){
+    const otro = a.kind === 'ball' ? b : (b.kind === 'ball' ? a : null);
+    if (otro && otro.kind !== 'ball'){
+      G.shot.last = otro.team;
+      if (otro.team === G.shot.team) G.shot.self = true;
+      else G.shot.opp = true;
+    }
+  }
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = rr - d;
+  const ia = a.m === Infinity ? 0 : 1 / a.m;
+  const ib = b.m === Infinity ? 0 : 1 / b.m;
+  const isum = ia + ib;
+  if (isum === 0) return;
+  a.x -= nx * pen * (ia / isum); a.y -= ny * pen * (ia / isum);
+  b.x += nx * pen * (ib / isum); b.y += ny * pen * (ib / isum);
+  const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+  const vn = rvx*nx + rvy*ny;
+  if (vn < 0){
+    const j = -(1 + e) * vn / isum;
+    a.vx -= j * nx * ia; a.vy -= j * ny * ia;
+    b.vx += j * nx * ib; b.vy += j * ny * ib;
+    if (-vn > 90) sfx(Math.min(0.6, -vn / 1500));
+  }
+}
+
+function wallsPiece(p){
+  const r = p.r, L = PITCH.x, R = PITCH.x + PITCH.w, T = PITCH.y, B = PITCH.y + PITCH.h;
+  if (p.x - r < L){ p.x = L + r; p.vx = -p.vx * E_WALL; }
+  else if (p.x + r > R){ p.x = R - r; p.vx = -p.vx * E_WALL; }
+  if (p.y - r < T){ p.y = T + r; p.vy = -p.vy * E_WALL; }
+  else if (p.y + r > B){ p.y = B - r; p.vy = -p.vy * E_WALL; }
+}
+
+function wallsBall(b){
+  const L = PITCH.x, R = PITCH.x + PITCH.w, T = PITCH.y, B = PITCH.y + PITCH.h;
+  if (b.x - R_BALL < L){
+    if (b.y > MOUTH.top && b.y < MOUTH.bot){
+      const back = L - GOAL_DEPTH + R_BALL;
+      if (b.x < back){ b.x = back; b.vx = -b.vx * 0.45; }
+      if (b.y - R_BALL < MOUTH.top){ b.y = MOUTH.top + R_BALL; b.vy = -b.vy * 0.5; }
+      else if (b.y + R_BALL > MOUTH.bot){ b.y = MOUTH.bot - R_BALL; b.vy = -b.vy * 0.5; }
+    } else { b.x = L + R_BALL; b.vx = -b.vx * E_WALL; }
+  } else if (b.x + R_BALL > R){
+    if (b.y > MOUTH.top && b.y < MOUTH.bot){
+      const back = R + GOAL_DEPTH - R_BALL;
+      if (b.x > back){ b.x = back; b.vx = -b.vx * 0.45; }
+      if (b.y - R_BALL < MOUTH.top){ b.y = MOUTH.top + R_BALL; b.vy = -b.vy * 0.5; }
+      else if (b.y + R_BALL > MOUTH.bot){ b.y = MOUTH.bot - R_BALL; b.vy = -b.vy * 0.5; }
+    } else { b.x = R - R_BALL; b.vx = -b.vx * E_WALL; }
+  }
+  if (b.x > L && b.x < R){
+    if (b.y - R_BALL < T){ b.y = T + R_BALL; b.vy = -b.vy * E_WALL; }
+    else if (b.y + R_BALL > B){ b.y = B - R_BALL; b.vy = -b.vy * E_WALL; }
+  }
+}
+
+/* Sin paredes: la pelota está afuera cuando pasó entera la línea (los goles ya se resolvieron antes). */
+function ballOut(b){
+  const L = PITCH.x, R = PITCH.x + PITCH.w, T = PITCH.y, B = PITCH.y + PITCH.h;
+  return b.x + R_BALL < L || b.x - R_BALL > R || b.y + R_BALL < T || b.y - R_BALL > B;
+}
+
+function bouncePosts(b){
+  const rr = R_POST + R_BALL;
+  for (const px of [PITCH.x, PITCH.x + PITCH.w]){
+    for (const py of [MOUTH.top, MOUTH.bot]){
+      const dx = b.x - px, dy = b.y - py, d2 = dx*dx + dy*dy;
+      if (d2 < rr*rr && d2 > 1e-9){
+        const d = Math.sqrt(d2), nx = dx/d, ny = dy/d;
+        b.x = px + nx*rr; b.y = py + ny*rr;
+        const vn = b.vx*nx + b.vy*ny;
+        if (vn < 0){
+          b.vx -= (1 + E_POST) * vn * nx;
+          b.vy -= (1 + E_POST) * vn * ny;
+          if (-vn > 120) sfx(Math.min(0.5, -vn / 1800));
+        }
+      }
+    }
+  }
+}
+
+function substep(dt){
+  const ps = G.pieces, b = G.ball;
+  const fp = Math.exp(-FR_PIECE * dt), fb = Math.exp(-FR_BALL * dt);
+  for (const p of ps){
+    if (p.keeper) continue;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= fp; p.vy *= fp;
+  }
+  b.x += b.vx * dt; b.y += b.vy * dt;
+  b.vx *= fb; b.vy *= fb;
+
+  for (let i = 0; i < ps.length; i++){
+    const a = ps[i];
+    for (let j = i + 1; j < ps.length; j++) collide(a, ps[j], E_PIECE);
+    collide(a, b, E_BALL);
+  }
+  for (const p of ps){ if (!p.keeper) wallsPiece(p); }
+  if (opts.walls) wallsBall(b);
+  bouncePosts(b);
+
+  if (b.x + R_BALL < PITCH.x && b.y > MOUTH.top && b.y < MOUTH.bot) return 1;              // arco izquierdo → anota ROJO
+  if (b.x - R_BALL > PITCH.x + PITCH.w && b.y > MOUTH.top && b.y < MOUTH.bot) return 0;    // arco derecho → anota CELESTE
+  if (!opts.walls && ballOut(b)) return 2;                                                // sin paredes: se fue afuera
+  return -1;
+}
+
+/* Subpasos adaptativos: la penetración por paso mueve la normal de choque.
+   Con ≤0.25 px de penetración el error de dirección es ~0.6° como máximo. */
+function stepSim(dtTotal){
+  let vmax = Math.hypot(G.ball.vx, G.ball.vy);
+  for (const p of G.pieces){
+    if (p.keeper) continue;
+    const s = Math.hypot(p.vx, p.vy);
+    if (s > vmax) vmax = s;
+  }
+  const n = clamp(Math.ceil(vmax * dtTotal / 0.25), 1, 90);
+  const dt = dtTotal / n;
+  for (let k = 0; k < n; k++){
+    const g = substep(dt);
+    if (g >= 0) return g;
+  }
+  return -1;
+}
+
+function maxSpeed(){
+  let m = Math.hypot(G.ball.vx, G.ball.vy);
+  for (const p of G.pieces){
+    if (p.keeper) continue;
+    const s = Math.hypot(p.vx, p.vy);
+    if (s > m) m = s;
+  }
+  return m;
+}
+function stopAll(){
+  for (const p of G.pieces){ p.vx = 0; p.vy = 0; }
+  G.ball.vx = 0; G.ball.vy = 0;
+}
+
+/* ════════════════════ Sonido ════════════════════ */
+let ac = null;
+function ensureAudio(){
+  if (!ac){
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e){ ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function sfx(vol){
+  if (opts.muted || !ac) return;
+  const t = ac.currentTime;
+  if (t - lastSfx < 0.03) return;
+  lastSfx = t;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(620 + Math.random()*420, t);
+  o.frequency.exponentialRampToValueAtTime(160, t + 0.055);
+  g.gain.setValueAtTime(Math.min(0.32, 0.05 + vol*0.3), t);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.075);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + 0.09);
+}
+function sfxGoal(){
+  if (opts.muted || !ac) return;
+  const t = ac.currentTime;
+  [523, 659, 784, 1047].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    const t0 = t + i*0.09;
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+    o.connect(g).connect(ac.destination);
+    o.start(t0); o.stop(t0 + 0.34);
+  });
+}
+
+/* ════════════════════ Fondo (madera + líneas + arcos) ════════════════════ */
+const bg = document.createElement('canvas');
+const bgc = bg.getContext('2d');
+let cvScale = 1;
+
+function drawMarkings(c){
+  const { x, y, w, h } = PITCH;
+  const cx = x + w/2, cy = y + h/2;
+  c.save();
+  c.lineJoin = 'miter';
+  // sombra hundida
+  c.strokeStyle = 'rgba(46,24,6,.30)'; c.fillStyle = 'rgba(46,24,6,.30)';
+  c.lineWidth = 5;
+  paintedLines(c, x, y, w, h, cx, cy, true);
+  // línea clara
+  c.strokeStyle = 'rgba(255,248,230,.82)'; c.fillStyle = 'rgba(255,248,230,.82)';
+  c.lineWidth = 3.6;
+  paintedLines(c, x, y, w, h, cx, cy, false);
+  c.restore();
+}
+function paintedLines(c, x, y, w, h, cx, cy, shadow){
+  const off = shadow ? 2 : 0;
+  c.save();
+  c.translate(0, off);
+  c.strokeRect(x, y, w, h);
+  c.beginPath(); c.moveTo(cx, y); c.lineTo(cx, y + h); c.stroke();
+  c.beginPath(); c.arc(cx, cy, 60, 0, Math.PI*2); c.stroke();
+  if (!shadow){ c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI*2); c.fill(); }
+  for (const s of [-1, 1]){
+    if (s < 0){
+      c.strokeRect(x, cy - 112, 126, 224);
+      c.strokeRect(x, cy - 84, 52, 168);
+    } else {
+      c.strokeRect(x + w - 126, cy - 112, 126, 224);
+      c.strokeRect(x + w - 52, cy - 84, 52, 168);
+    }
+    const px = s < 0 ? x + 92 : x + w - 92;
+    if (!shadow){ c.beginPath(); c.arc(px, cy, 3.4, 0, Math.PI*2); c.fill(); }
+    c.beginPath();
+    if (s < 0) c.arc(px, cy, 52, -Math.PI/3, Math.PI/3);
+    else       c.arc(px, cy, 52, Math.PI - Math.PI/3, Math.PI + Math.PI/3);
+    c.stroke();
+  }
+  const cr = 14;
+  c.beginPath(); c.arc(x, y, cr, 0, Math.PI/2); c.stroke();
+  c.beginPath(); c.arc(x + w, y, cr, Math.PI/2, Math.PI); c.stroke();
+  c.beginPath(); c.arc(x + w, y + h, cr, Math.PI, Math.PI*1.5); c.stroke();
+  c.beginPath(); c.arc(x, y + h, cr, Math.PI*1.5, Math.PI*2); c.stroke();
+  c.restore();
+}
+
+function drawGoal(c, side){
+  const lineX = side === 'L' ? PITCH.x : PITCH.x + PITCH.w;
+  const dir = side === 'L' ? -1 : 1;
+  const x1 = lineX + dir * GOAL_DEPTH;
+  const left = Math.min(lineX, x1), w = GOAL_DEPTH;
+  const top = MOUTH.top, bot = MOUTH.bot;
+  // bolsa del arco
+  c.save();
+  c.fillStyle = 'rgba(22,12,4,.42)';
+  c.fillRect(left, top, w, bot - top);
+  // red
+  c.beginPath(); c.rect(left, top, w, bot - top); c.clip();
+  c.strokeStyle = 'rgba(255,246,226,.42)'; c.lineWidth = 1;
+  for (let x = left + 6; x < left + w; x += 6.5){ c.beginPath(); c.moveTo(x, top); c.lineTo(x, bot); c.stroke(); }
+  for (let y = top + 5; y < bot; y += 6.5){ c.beginPath(); c.moveTo(left, y); c.lineTo(left + w, y); c.stroke(); }
+  c.restore();
+  // marco en U (vista superior)
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.strokeStyle = 'rgba(40,22,6,.55)'; c.lineWidth = 8;
+  c.beginPath(); c.moveTo(lineX, top); c.lineTo(x1, top); c.lineTo(x1, bot); c.lineTo(lineX, bot); c.stroke();
+  c.strokeStyle = '#f4e4c6'; c.lineWidth = 5;
+  c.beginPath(); c.moveTo(lineX, top); c.lineTo(x1, top); c.lineTo(x1, bot); c.lineTo(lineX, bot); c.stroke();
+  // palos
+  for (const py of [top, bot]){
+    c.fillStyle = 'rgba(40,22,6,.55)';
+    c.beginPath(); c.arc(lineX, py, R_POST + 1.6, 0, Math.PI*2); c.fill();
+    c.fillStyle = '#fff3dc';
+    c.beginPath(); c.arc(lineX, py, R_POST, 0, Math.PI*2); c.fill();
+    c.strokeStyle = 'rgba(60,35,10,.5)'; c.lineWidth = 1.2; c.stroke();
+  }
+  c.restore();
+}
+
+function renderBackground(){
+  const c = bgc, k = cvScale;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.clearRect(0, 0, W, H);
+
+  // madera
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#deb98a');
+  g.addColorStop(0.45, '#d1a970');
+  g.addColorStop(1, '#c39662');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  // juntas de tablones
+  for (const f of [0.17, 0.34, 0.52, 0.70, 0.87]){
+    const y = H * f;
+    c.strokeStyle = 'rgba(96,62,26,.30)'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    c.strokeStyle = 'rgba(255,238,205,.16)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, y + 2.4); c.lineTo(W, y + 2.4); c.stroke();
+  }
+
+  // vetas
+  const rnd = mulberry32(1337);
+  c.save(); c.lineCap = 'round';
+  for (let i = 0; i < 78; i++){
+    const y0 = rnd() * H, x0 = rnd() * (W + 200) - 200, len = 120 + rnd() * 420, amp = (rnd() - 0.5) * 28;
+    const rc = 100 + Math.floor(rnd() * 38), gc = 64 + Math.floor(rnd() * 26), bc = 20 + Math.floor(rnd() * 22);
+    c.strokeStyle = 'rgba(' + rc + ',' + gc + ',' + bc + ',' + (0.05 + rnd() * 0.09).toFixed(3) + ')';
+    c.lineWidth = 0.8 + rnd() * 1.9;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.bezierCurveTo(x0 + len*0.33, y0 + amp, x0 + len*0.66, y0 - amp, x0 + len, y0 + amp*0.4);
+    c.stroke();
+  }
+  c.restore();
+
+  // líneas y arcos
+  drawMarkings(c);
+  drawGoal(c, 'L');
+  drawGoal(c, 'R');
+
+  // viñeta
+  const vg = c.createRadialGradient(W/2, H/2, 220, W/2, H/2, 640);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(36,16,2,.36)');
+  c.fillStyle = vg; c.fillRect(0, 0, W, H);
+}
+
+/* ════════════════════ Dibujo de piezas ════════════════════ */
+function drawPiece(c, p){
+  const r = p.r;
+  const t = TEAMS[p.team];
+  // sombra
+  c.fillStyle = 'rgba(28,16,4,.30)';
+  c.beginPath(); c.ellipse(p.x + 2.4, p.y + 3.6, r*1.0, r*0.88, 0, 0, Math.PI*2); c.fill();
+  // cuerpo de madera
+  const g = c.createRadialGradient(p.x - r*0.35, p.y - r*0.45, r*0.15, p.x, p.y, r*1.05);
+  g.addColorStop(0, '#f8e6c2');
+  g.addColorStop(0.55, '#e2c191');
+  g.addColorStop(1, '#b48a54');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI*2); c.fill();
+  c.lineWidth = 1.4; c.strokeStyle = 'rgba(88,56,22,.6)'; c.stroke();
+
+  // escudo interior
+  const cr = p.keeper ? r*0.68 : r*0.64;
+  c.save();
+  c.beginPath(); c.arc(p.x, p.y, cr, 0, Math.PI*2); c.clip();
+  if (p.team === 0){
+    c.fillStyle = '#f4f8fb';
+    c.fillRect(p.x - cr, p.y - cr, cr*2, cr*2);
+    c.fillStyle = '#5fb0dc';
+    c.fillRect(p.x - cr*0.64, p.y - cr, cr*0.56, cr*2);
+    c.fillRect(p.x + cr*0.08, p.y - cr, cr*0.56, cr*2);
+  } else {
+    c.fillStyle = '#cf4a33';
+    c.fillRect(p.x - cr, p.y - cr, cr*2, cr*2);
+    c.strokeStyle = '#f7ead6'; c.lineWidth = cr*0.42;
+    c.beginPath(); c.moveTo(p.x - cr*1.1, p.y + cr*1.0); c.lineTo(p.x + cr*1.0, p.y - cr*1.1); c.stroke();
+  }
+  c.restore();
+  c.lineWidth = 1.2; c.strokeStyle = 'rgba(54,30,8,.5)';
+  c.beginPath(); c.arc(p.x, p.y, cr, 0, Math.PI*2); c.stroke();
+
+  // brillo
+  c.strokeStyle = 'rgba(255,255,255,.33)'; c.lineWidth = 1.4; c.lineCap = 'round';
+  c.beginPath(); c.arc(p.x, p.y, r - 3.2, -2.45, -1.15); c.stroke();
+
+  // número del jugador: 1 el arquero (en placa blanca), 2-11 de campo
+  const txt = String(p.num);
+  if (p.keeper){
+    c.fillStyle = 'rgba(255,250,240,.94)';
+    c.beginPath(); c.arc(p.x, p.y, r*0.40, 0, Math.PI*2); c.fill();
+    c.fillStyle = t.dark;
+    c.font = '800 ' + Math.round(r*0.62) + 'px Georgia, "Times New Roman", serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(txt, p.x, p.y + 1.1);
+  } else {
+    const fs = Math.round(r * (txt.length > 1 ? 0.72 : 0.86));
+    c.font = '800 ' + fs + 'px Georgia, "Times New Roman", serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.miterLimit = 2;
+    c.lineWidth = Math.max(2.6, r * 0.26);
+    c.strokeStyle = 'rgba(255,249,236,.95)';
+    c.strokeText(txt, p.x, p.y + fs * 0.05);
+    c.fillStyle = '#1c2430';
+    c.fillText(txt, p.x, p.y + fs * 0.05);
+  }
+
+  // barra de energía: verde (fresco) → rojo (agotado)
+  if (!p.keeper){
+    const en = energyOf(p);
+    const bw = r * 2 - 2, bh = 6, bx = p.x - bw / 2, by = p.y + r + 4;
+    c.save();
+    c.fillStyle = 'rgba(14,9,4,.66)';
+    roundRect(c, bx - 2, by - 2, bw + 4, bh + 4, 4.5); c.fill();
+    if (en > 0.004){
+      c.fillStyle = 'hsl(' + Math.round(4 + 118 * en) + ',85%,' + Math.round(38 + 16 * en) + '%)';
+      roundRect(c, bx, by, Math.max(bh, bw * en), bh, 3); c.fill();
+    }
+    c.restore();
+  }
+}
+
+function drawBall(c, b){
+  c.fillStyle = 'rgba(28,16,4,.34)';
+  c.beginPath(); c.ellipse(b.x + 2.0, b.y + 3.0, R_BALL*1.06, R_BALL*0.9, 0, 0, Math.PI*2); c.fill();
+  const g = c.createRadialGradient(b.x - R_BALL*0.35, b.y - R_BALL*0.45, R_BALL*0.2, b.x, b.y, R_BALL);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.72, '#f0eadc');
+  g.addColorStop(1, '#c2b7a0');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(b.x, b.y, R_BALL, 0, Math.PI*2); c.fill();
+  c.fillStyle = 'rgba(52,42,32,.82)';
+  for (const [ox, oy] of [[-2.2, 1.0], [2.6, -1.9], [0.5, 3.5]]){
+    c.beginPath(); c.arc(b.x + ox, b.y + oy, 1.3, 0, Math.PI*2); c.fill();
+  }
+  c.strokeStyle = 'rgba(66,48,26,.4)'; c.lineWidth = 0.9;
+  c.beginPath(); c.arc(b.x, b.y, R_BALL, 0, Math.PI*2); c.stroke();
+}
+
+/* ════════════════════ Previsualización del tiro ════════════════════ */
+function previewShot(p, ux, uy, v0){
+  const b = G.ball;
+  const out = { hitsBall: false, fichaStop: Math.max(0, v0) / FR_PIECE };
+  const bx = b.x - p.x, by = b.y - p.y;
+  const proj = bx*ux + by*uy;
+  if (proj <= 0) return out;
+  const perp2 = bx*bx + by*by - proj*proj;
+  const rr = R_FICHA + R_BALL;
+  if (perp2 > rr*rr) return out;
+  const tEntry = proj - Math.sqrt(Math.max(0, rr*rr - perp2));
+  if (tEntry < 0) return out;
+  const cx = p.x + ux*tEntry, cy = p.y + uy*tEntry;
+  let nx = b.x - cx, ny = b.y - cy;
+  const nd = Math.hypot(nx, ny) || 1; nx /= nd; ny /= nd;
+  const cos = Math.max(0, nx*ux + ny*uy);
+  const vc = Math.max(0, v0 - FR_PIECE * tEntry);
+  const vb = 1.44 * vc * cos;                          // (1+e)·m_f/(m_f+m_b)
+  out.hitsBall = true;
+  out.contact = { x: cx, y: cy };
+  out.ballN = { x: nx, y: ny };
+  out.cos = cos; out.vc = vc; out.vb = vb;
+  out.ball = previewBallPath(b.x, b.y, nx, ny, vb / FR_BALL);
+  return out;
+}
+
+function previewBallPath(x, y, ux, uy, maxDist){
+  const tWall = rayLen(x, y, ux, uy);
+  let tGoal = Infinity;
+  if (ux < -1e-9){
+    const t = (PITCH.x - x) / ux;
+    const yy = y + uy*t;
+    if (t > 0 && yy > MOUTH.top + 1 && yy < MOUTH.bot - 1) tGoal = t;
+  } else if (ux > 1e-9){
+    const t = (PITCH.x + PITCH.w - x) / ux;
+    const yy = y + uy*t;
+    if (t > 0 && yy > MOUTH.top + 1 && yy < MOUTH.bot - 1) tGoal = t;
+  }
+  let tHit = Infinity, keeperHit = false;
+  for (const q of G.pieces){
+    const rr = q.r + R_BALL;
+    const ox = q.x - x, oy = q.y - y;
+    const proj = ox*ux + oy*uy;
+    if (proj <= 0) continue;
+    const perp2 = ox*ox + oy*oy - proj*proj;
+    if (perp2 <= rr*rr){
+      const t = proj - Math.sqrt(Math.max(0, rr*rr - perp2));
+      if (t > 0 && t < tHit){ tHit = t; keeperHit = q.keeper; }
+    }
+  }
+  for (const px of [PITCH.x, PITCH.x + PITCH.w]){
+    for (const py of [MOUTH.top, MOUTH.bot]){
+      const rr = R_POST + R_BALL;
+      const ox = px - x, oy = py - y;
+      const proj = ox*ux + oy*uy;
+      if (proj <= 0) continue;
+      const perp2 = ox*ox + oy*oy - proj*proj;
+      if (perp2 <= rr*rr){
+        const t = proj - Math.sqrt(Math.max(0, rr*rr - perp2));
+        if (t > 0 && t < tHit){ tHit = t; keeperHit = false; }
+      }
+    }
+  }
+  const isGoal = tGoal <= tHit && maxDist >= tGoal;
+  let len = Math.min(maxDist, tHit, tWall);
+  if (isGoal) len = Math.min(maxDist, tGoal + GOAL_DEPTH * 0.6);
+  const out = !opts.walls && !isGoal && tHit >= tWall && maxDist >= tWall;
+  return { len, goal: isGoal, blockedByKeeper: !isGoal && keeperHit && tHit < tWall, reach: maxDist >= tGoal, out };
+}
+
+/* ════════════════════ Dibujo de la mesa ════════════════════ */
+function drawPaleta(c, x, y, ang){
+  c.save();
+  c.translate(x, y); c.rotate(ang);
+  c.fillStyle = 'rgba(28,16,4,.35)';
+  roundRect(c, -6 + 2, -23 + 3, 12, 46, 5); c.fill();
+  const g = c.createLinearGradient(-6, 0, 6, 0);
+  g.addColorStop(0, '#ecc793'); g.addColorStop(0.5, '#c9955a'); g.addColorStop(1, '#986836');
+  c.fillStyle = g;
+  roundRect(c, -6, -23, 12, 46, 5); c.fill();
+  c.strokeStyle = 'rgba(70,40,12,.85)'; c.lineWidth = 1.5; c.stroke();
+  // mango
+  c.fillStyle = '#8a5a2a';
+  roundRect(c, -22, -4, 16, 8, 4); c.fill();
+  c.strokeStyle = 'rgba(50,28,8,.8)'; c.lineWidth = 1.2; c.stroke();
+  c.restore();
+}
+function roundRect(c, x, y, w, h, r){
+  c.beginPath();
+  if (c.roundRect){ c.roundRect(x, y, w, h, r); return; }
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/* Un aro brillante marca la ficha elegida en el modo de 3 clics. */
+function drawSelRing(c, p){
+  c.save();
+  c.strokeStyle = 'rgba(255,244,214,.96)'; c.lineWidth = 3;
+  c.beginPath(); c.arc(p.x, p.y, R_FICHA + 5.4, 0, Math.PI*2); c.stroke();
+  c.strokeStyle = TEAMS[p.team].color; c.lineWidth = 1.8; c.setLineDash([4, 4]);
+  c.beginPath(); c.arc(p.x, p.y, R_FICHA + 9, 0, Math.PI*2); c.stroke();
+  c.restore();
+}
+
+/* Guía tenue en la dirección del tiro, con flechita junto a la ficha. */
+function drawAimDir(c, p, ux, uy){
+  const L = rayLen(p.x, p.y, ux, uy);
+  c.save();
+  c.setLineDash([7, 10]); c.lineWidth = 1.5;
+  c.strokeStyle = 'rgba(255,248,225,.34)';
+  c.beginPath();
+  c.moveTo(p.x + ux*(R_FICHA + 6), p.y + uy*(R_FICHA + 6));
+  c.lineTo(p.x + ux*Math.max(0, L - 3), p.y + uy*Math.max(0, L - 3));
+  c.stroke();
+  c.setLineDash([]);
+  c.lineCap = 'round';
+  c.strokeStyle = '#ffe2a6'; c.lineWidth = 5;
+  const a0 = R_FICHA + 7, a1 = a0 + 24;
+  c.beginPath(); c.moveTo(p.x + ux*a0, p.y + uy*a0); c.lineTo(p.x + ux*a1, p.y + uy*a1); c.stroke();
+  const qx = -uy, qy = ux;
+  c.beginPath();
+  c.moveTo(p.x + ux*(a1 + 12), p.y + uy*(a1 + 12));
+  c.lineTo(p.x + ux*a1 + qx*8, p.y + uy*a1 + qy*8);
+  c.lineTo(p.x + ux*a1 - qx*8, p.y + uy*a1 - qy*8);
+  c.closePath(); c.fillStyle = '#ffe2a6'; c.fill();
+  c.restore();
+}
+
+/* Guía completa de un tiro: línea, paleta, flecha, anillo de potencia y vista previa del balón. */
+function drawAimPower(c, p, ux, uy, pwRaw){
+  const fm = fatMult(p);
+  const pw = pwRaw * fm;                       // potencia efectiva, ya con el cansancio
+  const v0 = VMIN + pw * (VMAX - VMIN);
+
+  // guía hasta el borde
+  const L = rayLen(p.x, p.y, ux, uy);
+  c.save();
+  c.setLineDash([7, 10]); c.lineWidth = 1.5;
+  c.strokeStyle = 'rgba(255,248,225,.26)';
+  c.beginPath();
+  c.moveTo(p.x + ux*(R_FICHA + 6), p.y + uy*(R_FICHA + 6));
+  c.lineTo(p.x + ux*Math.max(0, L - 3), p.y + uy*Math.max(0, L - 3));
+  c.stroke();
+  c.restore();
+
+  // paleta detrás de la ficha
+  drawPaleta(c, p.x - ux*(R_FICHA + 11), p.y - uy*(R_FICHA + 11), Math.atan2(uy, ux));
+
+  // flecha
+  const a0 = R_FICHA + 6, a1 = a0 + 26 + pw * 78;
+  c.save();
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(24,14,6,.55)'; c.lineWidth = 9;
+  c.beginPath(); c.moveTo(p.x + ux*a0, p.y + uy*a0); c.lineTo(p.x + ux*a1, p.y + uy*a1); c.stroke();
+  c.strokeStyle = '#ffe2a6'; c.lineWidth = 5.5;
+  c.beginPath(); c.moveTo(p.x + ux*a0, p.y + uy*a0); c.lineTo(p.x + ux*a1, p.y + uy*a1); c.stroke();
+  // punta
+  const px = -uy, py = ux;
+  const hx = p.x + ux*(a1 + 17), hy = p.y + uy*(a1 + 17);
+  const bx1 = p.x + ux*a1, by1 = p.y + uy*a1;
+  c.beginPath();
+  c.moveTo(hx, hy);
+  c.lineTo(bx1 + px*10, by1 + py*10);
+  c.lineTo(bx1 - px*10, by1 - py*10);
+  c.closePath();
+  c.fillStyle = '#ffe2a6'; c.fill();
+  c.strokeStyle = 'rgba(24,14,6,.55)'; c.lineWidth = 3; c.stroke();
+  c.restore();
+
+  // anillo de fuerza: verde (suave) → amarillo → rojo (fuerte)
+  const ringCol = 'hsl(' + Math.round(110 - 95 * pw) + ',88%,64%)';
+  c.save();
+  c.lineWidth = 4.4; c.lineCap = 'round';
+  c.strokeStyle = 'rgba(30,18,8,.38)';
+  c.beginPath(); c.arc(p.x, p.y, R_FICHA + 10, 0, Math.PI*2); c.stroke();
+  c.strokeStyle = ringCol;
+  c.beginPath(); c.arc(p.x, p.y, R_FICHA + 10, -Math.PI/2, -Math.PI/2 + Math.PI*2*Math.max(0.02, pw)); c.stroke();
+  // porcentaje de potencia (con pastilla oscura para que se lea)
+  c.font = '700 13px system-ui, -apple-system, Segoe UI, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const pTxt = 'potencia ' + Math.round(pw * 100) + '%' + (fm < 0.995 ? ' · máx ' + Math.round(fm * 100) + '%' : '');
+  const pW = c.measureText(pTxt).width + 14, pX = clamp(p.x, pW/2 + 4, W - pW/2 - 4);
+  const pY = clamp(p.y + R_FICHA + 24, 16, H - 16);
+  c.fillStyle = 'rgba(20,12,4,.78)';
+  roundRect(c, pX - pW/2, pY - 10, pW, 20, 9); c.fill();
+  c.fillStyle = ringCol;
+  c.fillText(pTxt, pX, pY + 0.5);
+  c.restore();
+
+  // previsualización del balón
+  const pv = previewShot(p, ux, uy, v0);
+  if (pv.hitsBall && pv.vb > 20){
+    const b = G.ball;
+    const path = pv.ball;
+    const col = path.goal ? 'rgba(152,236,140,.96)'
+              : (path.out ? 'rgba(255,120,96,.96)' : (path.blockedByKeeper ? 'rgba(255,168,88,.9)' : 'rgba(255,236,190,.9)'));
+    c.save();
+    c.setLineDash([10, 8]); c.lineWidth = 3; c.lineCap = 'round';
+    c.strokeStyle = col;
+    c.beginPath();
+    c.moveTo(b.x + pv.ballN.x * (R_BALL + 1), b.y + pv.ballN.y * (R_BALL + 1));
+    c.lineTo(b.x + pv.ballN.x * (R_BALL + path.len), b.y + pv.ballN.y * (R_BALL + path.len));
+    c.stroke();
+    // punto de contacto
+    c.setLineDash([]);
+    c.fillStyle = 'rgba(255,244,214,.95)';
+    c.beginPath(); c.arc(pv.contact.x, pv.contact.y, 3.4, 0, Math.PI*2); c.fill();
+    if (path.out){
+      c.font = '700 12px system-ui, -apple-system, Segoe UI, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      const ex = b.x + pv.ballN.x * (R_BALL + path.len), ey = b.y + pv.ballN.y * (R_BALL + path.len);
+      const tx = clamp(ex, 44, W - 44), ty = clamp(ey + (ey < 140 ? 18 : -18), 22, H - 22);
+      c.fillStyle = 'rgba(20,12,4,.78)';
+      roundRect(c, tx - 30, ty - 9, 60, 18, 9); c.fill();
+      c.fillStyle = 'rgba(255,140,116,.98)';
+      c.fillText('afuera', tx, ty + 0.5);
+    }
+    c.restore();
+  } else if (!pv.hitsBall){
+    c.save();
+    c.setLineDash([3, 9]); c.lineWidth = 2;
+    c.strokeStyle = 'rgba(255,248,230,.3)';
+    c.beginPath();
+    c.moveTo(p.x + ux*(R_FICHA + 4), p.y + uy*(R_FICHA + 4));
+    c.lineTo(p.x + ux*pv.fichaStop, p.y + uy*pv.fichaStop);
+    c.stroke();
+    c.restore();
+  }
+}
+function drawAim(c, ctx){
+  if (RPD) return;
+  if (G.state !== 'aim') return;
+  if (isCPU(G.turn)) return;
+
+  // ── cambio de jugador: se marcan las fichas de campo que se pueden reemplazar ──
+  if (G.subSel){
+    c.save();
+    c.setLineDash([6, 5]);
+    c.lineWidth = 2.6;
+    c.strokeStyle = 'rgba(255,224,150,.95)';
+    for (const q of G.pieces){
+      if (q.team !== G.turn || q.keeper) continue;
+      c.beginPath(); c.arc(q.x, q.y, R_FICHA + 7, 0, Math.PI * 2); c.stroke();
+    }
+    c.restore();
+    return;
+  }
+
+  // ── control de 3 clics: (1) jugador → (2) dirección → (3) potencia ──
+  if (opts.clicks && G.sel){
+    const p = G.pieces[G.sel.i];
+    const ptr = G.ptr;
+    if (!G.sel.dir){
+      drawSelRing(c, p);
+      if (ptr){
+        const dx = ptr.x - p.x, dy = ptr.y - p.y, d = Math.hypot(dx, dy);
+        if (d > 10) drawAimDir(c, p, dx / d, dy / d);
+      }
+      return;
+    }
+    const ux = G.sel.dir.ux, uy = G.sel.dir.uy;
+    const pwq = ptr ? clamp(((ptr.x - p.x) * ux + (ptr.y - p.y) * uy) / DRAG_FULL, 0, 1) : 0;
+    if (pwq < 0.02){ drawSelRing(c, p); drawAimDir(c, p, ux, uy); return; }
+    drawAimPower(c, p, ux, uy, pwq);
+    return;
+  }
+
+  if (!G.drag){
+    if (G.hover >= 0){
+      const p = G.pieces[G.hover];
+      c.save();
+      c.strokeStyle = 'rgba(255,238,196,.92)'; c.lineWidth = 2.6;
+      c.beginPath(); c.arc(p.x, p.y, R_FICHA + 4.6, 0, Math.PI*2); c.stroke();
+      c.restore();
+    } else {
+      // latido suave en las fichas propias
+      const pulse = 0.14 + 0.12 * (0.5 + 0.5 * Math.sin(performance.now() / 420));
+      c.save();
+      c.strokeStyle = TEAMS[G.turn].color; c.globalAlpha = pulse; c.lineWidth = 1.6;
+      c.setLineDash([5, 6]);
+      for (const p of G.pieces){
+        if (p.team !== G.turn || p.keeper) continue;
+        c.beginPath(); c.arc(p.x, p.y, R_FICHA + 5, 0, Math.PI*2); c.stroke();
+      }
+      c.restore();
+    }
+    return;
+  }
+
+  const p = G.pieces[G.drag.i];
+  const dx = G.drag.cx - G.drag.sx, dy = G.drag.cy - G.drag.sy;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 6){
+    c.save(); c.strokeStyle = 'rgba(255,238,196,.92)'; c.lineWidth = 2.6;
+    c.beginPath(); c.arc(p.x, p.y, R_FICHA + 4.6, 0, Math.PI*2); c.stroke(); c.restore();
+    return;
+  }
+  drawAimPower(c, p, dx / dist, dy / dist, Math.min(1, dist / DRAG_FULL));
+}
+
+const ctx = cv.getContext('2d');
+function draw(){
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(cvScale, 0, 0, cvScale, 0, 0);
+  for (const p of G.pieces) drawPiece(ctx, p);
+  drawBall(ctx, G.ball);
+  drawAim(ctx, ctx);
+}
+
+/* ════════════════════ Tamaño ════════════════════ */
+function fit(){
+  const cssW = cv.clientWidth || 960;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pw = Math.max(300, Math.round(cssW * dpr));
+  const ph = Math.round(pw * H / W);
+  if (cv.width !== pw || cv.height !== ph){
+    cv.width = pw; cv.height = ph;
+    bg.width = pw; bg.height = ph;
+  }
+  cvScale = pw / W;
+  renderBackground();
+}
+
+/* ════════════════════ Reglas de juego ════════════════════ */
+function shoot(i, ux, uy, v){
+  const p = G.pieces[i];
+  if (REC && !RPD) REC.events.push({ t: 'shot', i, ux, uy, v, w: !!opts.walls });   // queda para la repetición
+  const fm = fatMult(p);                                   // el cansancio le come potencia
+  const vEf = v <= VMIN ? v * fm : VMIN + (v - VMIN) * fm;
+  p.vx = ux * vEf; p.vy = uy * vEf;
+  const esfuerzo = clamp((vEf - VMIN) / (VMAX - VMIN), 0, 1);
+  setEnergy(p, energyOf(p) - (EN_COST_MIN + EN_COST_MAX * esfuerzo));   // gasta según lo que le pegó
+  G.lastShooter = i;
+  ensureAudio();
+  G.state = 'sim'; G.simTime = 0; G.drag = null; G.hover = -1; G.sel = null; G.subSel = null;
+  G.shot = { team: G.turn, last: null, self: false, opp: false };
+  G.keep = false; G.keepWhy = '';
+  acc = 0;
+  cv.style.cursor = 'default';
+  sfx(0.32);
+  updateHUD();
+}
+
+function endShot(){
+  const s = G.shot || { team: G.turn, last: null, self: false, opp: false };
+  G.shot = null;
+  // La posesión le queda al último equipo que tocó la pelota (ficha o arquero).
+  // Si el que tiró no la tocó en su turno, pasa el otro equipo.
+  const next = (s.last === null) ? 1 - G.turn : s.last;
+  G.keep = (next === G.turn);
+  G.keepWhy = !G.keep ? '' : (s.opp ? 'last' : 'clean');
+  G.turn = next;
+  beginTurn();
+}
+
+function beginTurn(){
+  // los que no patearon este turno descansan un poco (cancha y banco)
+  const ls = G.lastShooter >= 0 ? G.pieces[G.lastShooter] : null;
+  for (let t = 0; t < 2; t++){
+    for (let n = 2; n <= 15; n++){
+      if (ls && ls.team === t && ls.num === n) continue;
+      G.st[t][n] = clamp(G.st[t][n] + EN_REST, 0, 1);
+    }
+  }
+  G.lastShooter = -1;
+  G.subSel = null;
+  G.drag = null; G.hover = -1; G.sel = null; acc = 0; G.simTime = 0;
+  cv.style.cursor = 'default';
+  const human = !isCPU(G.turn);
+  if (human){ G.state = 'aim'; }
+  else { G.state = 'cpu'; G.cpuTimer = 0; }
+  updateHUD();
+}
+
+function onGoal(team){
+  G.score[team]++;
+  G.shot = null; G.keep = false; G.keepWhy = '';
+  G.goalTeam = team; G.goalTimer = 0; G.state = 'goal';
+  G.drag = null; G.hover = -1; cv.style.cursor = 'default';
+  sfxGoal();
+  showGoal(team);
+  updateHUD();
+}
+
+function showGoal(team){
+  const t = TEAMS[team];
+  ov.innerHTML = '<div class="big" style="color:' + t.color + '">¡GOL!</div>' +
+    '<div class="sub">' + t.name + ' &nbsp;·&nbsp; ' + G.score[0] + ' – ' + G.score[1] + '</div>';
+  ov.classList.add('show');
+}
+function onOut(){
+  stopAll();
+  G.shot = null; G.keep = false; G.keepWhy = '';
+  G.state = 'out'; G.outTimer = 0;
+  G.drag = null; G.hover = -1; cv.style.cursor = 'default';
+  showOut();
+  updateHUD();
+}
+function showOut(){
+  const rival = TEAMS[1 - G.turn];
+  ov.innerHTML = '<div class="big out" style="color:#ffd27a">¡AFUERA!</div>' +
+    '<div class="sub">La pelota salió de la cancha &nbsp;·&nbsp; saca ' + rival.name + '</div>';
+  ov.classList.add('show');
+}
+/* Devuelve la pelota adentro, cerca de donde salió, sin pisar fichas ni postes. */
+function resetBallInside(x, y){
+  const b = G.ball;
+  const L = PITCH.x, R = PITCH.x + PITCH.w, T = PITCH.y, B = PITCH.y + PITCH.h;
+  b.vx = 0; b.vy = 0;
+  b.x = clamp(x, L + 36, R - 36); b.y = clamp(y, T + 36, B - 36);
+  for (let it = 0; it < 80; it++){
+    let moved = false, px2 = b.x, py2 = b.y;
+    const sep = (ox, oy, rr) => {
+      const dx = b.x - ox, dy = b.y - oy, d = Math.hypot(dx, dy);
+      if (d >= rr) return false;
+      const nx = d > 1e-6 ? dx / d : 1, ny = d > 1e-6 ? dy / d : 0;
+      px2 = ox + nx * rr; py2 = oy + ny * rr;
+      return true;
+    };
+    for (const q of G.pieces){ if (sep(q.x, q.y, q.r + R_BALL + 2)){ moved = true; break; } }
+    if (!moved){
+      for (const px of [L, R]){ for (const py of [MOUTH.top, MOUTH.bot]){ if (sep(px, py, R_POST + R_BALL + 2)){ moved = true; break; } } if (moved) break; }
+    }
+    if (!moved) break;
+    b.x = clamp(px2, L + 24, R - 24); b.y = clamp(py2, T + 24, B - 24);
+  }
+}
+
+function showWin(){
+  const t = TEAMS[G.winner];
+  ov.innerHTML = '<div class="big win" style="color:' + t.color + '">¡Ganó ' + t.name + '!</div>' +
+    '<div class="sub">' + G.score[0] + ' – ' + G.score[1] + '</div>' +
+    '<button class="again" id="btnAgain">Jugar de nuevo</button>';
+  ov.classList.add('show');
+  ov.querySelector('#btnAgain').onclick = () => { hideOverlay(); if (RPD) replayExit(); else newMatch(); };
+}
+function hideOverlay(){ ov.classList.remove('show'); ov.innerHTML = ''; }
+
+function newMatch(){
+  if (!RPD) startRec();            // partida nueva → grabación nueva
+  G.score = [0, 0]; G.winner = -1; G.goalTeam = 0; G.goalTimer = 0; G.overTimer = 0;
+  G.shot = null; G.keep = false; G.keepWhy = ''; G.outTimer = 0;
+  G.st[0].fill(1); G.st[1].fill(1); G.lastShooter = -1;
+  G.xi = [formNums(opts.form[0]), formNums(opts.form[1])];
+  G.subSel = null;
+  layout();
+  hideOverlay();
+  G.turn = 0;
+  beginTurn();
+}
+
+function updateHUD(){
+  sc0.textContent = G.score[0]; sc1.textContent = G.score[1];
+  const active = G.state !== 'over' ? G.turn : -1;
+  tm0.classList.toggle('active', active === 0);
+  tm1.classList.toggle('active', active === 1);
+  let msg;
+  const humanTurn = !isCPU(G.turn);
+  if (RPD){
+    msg = 'Repetición · jugada ' + RPD.shotIdx + '/' + RPD.total + (RPD.running ? ' en marcha' : ' en pausa')
+        + ' — ▶/⏸ reproducir · ⏪ jugada anterior · ⏩ siguiente · «Salir» vuelve a jugar';
+  } else switch (G.state){
+    case 'over': msg = G.winner === 0 ? '¡Ganó CELESTE!' : '¡Ganó ROJO!'; break;
+    case 'goal': msg = '¡Gol de ' + TEAMS[G.goalTeam].name + '!'; break;
+    case 'out':  msg = '¡Afuera! La pelota salió de la cancha: saca ' + TEAMS[1 - G.turn].name; break;
+    case 'sim':  msg = 'Corriendo la pelota…'; break;
+    case 'cpu':  msg = TEAMS[G.turn].name + ' está pensando el tiro…' + (G.keep ? ' (sigue de turno)' : ''); break;
+    default: {
+      const whyTxt = G.keepWhy === 'last' ? 'la última la tocó ' + TEAMS[G.turn].name
+                   : 'el rival no tocó la pelota';
+      const keep = G.keep ? 'Sigue ' + TEAMS[G.turn].name + ': ' + whyTxt + '. ' : '';
+      if (!humanTurn){ msg = ''; break; }
+      if (G.subSel){ msg = 'Cambio: entra el suplente ' + G.subSel.num + ' — hacé clic en el titular que sale (Escape cancela)'; break; }
+      const otro = G.keep ? 'Elegí otra ficha y tirá de nuevo' : '';
+      if (opts.clicks){
+        const paso = !G.sel ? 'Clic 1: elegí una ficha tuya'
+                   : (!G.sel.dir ? 'Clic 2: marcá hacia dónde pegás'
+                                 : (G.sel.soft ? 'Muy suave: hacé clic más lejos de la ficha (la potencia es la distancia)'
+                                               : 'Clic 3: la potencia — cuanto más lejos de la ficha, más fuerte'));
+        msg = keep + (otro ? otro + ' · ' : '') + paso;
+      } else {
+        msg = keep + (G.keep ? 'Elegí otra ficha y tirá de nuevo'
+                             : (opts.mode === 'two' ? 'Turno de ' + TEAMS[G.turn].name + ': arrastrá una ficha y soltá'
+                                               : 'Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá'));
+      }
+    }
+  }
+  turnEl.textContent = msg;
+  btnMode.textContent = opts.mode === 'vs' ? 'Modo: 1 jug. vs CPU'
+                      : opts.mode === 'two' ? 'Modo: 2 jugadores' : 'Modo: CPU vs CPU';
+  btnSound.textContent = opts.muted ? '♪ sonido: no' : '♪ sonido: sí';
+  btnWalls.textContent = opts.walls ? 'Paredes: sí' : 'Paredes: no';
+  btnCtrl.textContent = opts.clicks ? 'Control: 3 clics' : 'Control: arrastre';
+  renderBench();
+}
+
+/* ════════════════════ IA del ROJO ════════════════════ */
+const AIM_ERR = 0.04;   // error de ejecución del ROJO, en la dirección del balón (rad)
+
+function cpuShot(team){
+  const b = G.ball;
+  const gx = (team === 1) ? PITCH.x : PITCH.x + PITCH.w;
+  const nearY = b.y < 300 ? MOUTH.top + 30 : MOUTH.bot - 30;
+  const targets = [
+    { x: gx, y: nearY },
+    { x: gx, y: MOUTH.top + 30 }, { x: gx, y: MOUTH.bot - 30 },
+    { x: gx, y: MOUTH.top + 20 }, { x: gx, y: MOUTH.bot - 20 },
+    { x: gx, y: (MOUTH.top + MOUTH.bot) / 2 }
+  ];
+  const best = { score: -1e9, i: -1, tx: 0, ty: 0 };
+  for (let i = 0; i < G.pieces.length; i++){
+    const p = G.pieces[i];
+    if (p.team !== team || p.keeper) continue;
+    for (const tg of targets){
+      const ux0 = tg.x - b.x, uy0 = tg.y - b.y;
+      const gd = Math.hypot(ux0, uy0) || 1;
+      const ux = ux0 / gd, uy = uy0 / gd;
+      const cx = b.x - ux * (R_FICHA + R_BALL + 0.75);
+      const cy = b.y - uy * (R_FICHA + R_BALL + 0.75);
+      const dx = cx - p.x, dy = cy - p.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const d1x = dx / len, d1y = dy / len;
+      const align = d1x*ux + d1y*uy;
+      if (align < 0.45) continue;
+      // ¿camino libre de la ficha al punto de contacto?
+      let fichaBlocked = 0;
+      for (const q of G.pieces){
+        if (q === p) continue;
+        if (segDist(p.x, p.y, cx, cy, q.x, q.y) < q.r + R_FICHA - 1) fichaBlocked++;
+      }
+      // ¿el balón llegaría limpio?
+      let ballBlocked = 0, keeperBlock = false;
+      for (const q of G.pieces){
+        if (q === p) continue;
+        if (segDist(b.x, b.y, tg.x, tg.y, q.x, q.y) < q.r + R_BALL - 2){
+          ballBlocked++;
+          if (q.keeper) keeperBlock = true;
+        }
+      }
+      let postHit = false;
+      for (const px of [PITCH.x, PITCH.x + PITCH.w]){
+        for (const py of [MOUTH.top, MOUTH.bot]){
+          if (segDist(b.x, b.y, tg.x, tg.y, px, py) < R_POST + R_BALL) postHit = true;
+        }
+      }
+      const wantBall = gd * 1.35 + 130;
+      const v0raw = wantBall / (1.44 * align + 1e-6) + FR_PIECE * len;
+      const v0 = Math.min(v0raw, VMAX);
+      const vcEff = Math.max(0, VMIN + (v0 - VMIN) * fatMult(p) - FR_PIECE * len);
+      const reachable = vcEff * 1.44 * align >= gd * 1.02;
+      let sc = align * 1.6 - len / 900 - (1 - energyOf(p)) * 0.55;
+      sc += reachable ? 0 : -2.2;
+      sc -= fichaBlocked * 2.5;
+      sc -= ballBlocked * 1.8;
+      if (keeperBlock) sc -= 0.6;
+      if (postHit) sc -= 1.0;
+      if (ballBlocked === 0 && fichaBlocked === 0) sc += 1.0;
+      sc += gd < 260 ? 0.45 : 0.1;
+      if (sc > best.score){ best.score = sc; best.i = i; best.tx = tg.x; best.ty = tg.y; best.fb = fichaBlocked; best.bb = ballBlocked; best.reach = reachable; best.post = postHit; best.gd = gd; }
+    }
+  }
+  if (best.i < 0) return fallbackShot(team);
+
+  // ejecución: se aplica un error angular al rumbo del balón y se recalcula el contacto
+  const p = G.pieces[best.i];
+  const ang0 = Math.atan2(best.ty - b.y, best.tx - b.x);
+  const ang = ang0 + (Math.random()*2 - 1) * AIM_ERR;
+  const u2x = Math.cos(ang), u2y = Math.sin(ang);
+  const cx = b.x - u2x * (R_FICHA + R_BALL + 0.75);
+  const cy = b.y - u2y * (R_FICHA + R_BALL + 0.75);
+  const dx = cx - p.x, dy = cy - p.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const d1x = dx / len, d1y = dy / len;
+  const align = d1x*u2x + d1y*u2y;
+  if (align < 0.35) return fallbackShot(team);
+  const tLine = Math.abs(u2x) > 1e-4 ? (gx - b.x) / u2x : 500;
+  const gd2 = Math.max(40, tLine);
+  const wantBall = gd2 * 1.35 + 130;
+  const vc = wantBall / (1.44 * align);
+  const vEf = clamp(vc * (1 + (Math.random()*2 - 1) * 0.03) + FR_PIECE * len, VMIN, VMAX);
+  const v0 = clamp(rawFor(p, vEf), VMIN, VMAX);
+  return { i: best.i, ux: d1x, uy: d1y, v: v0, vEf: Math.round(vEf), meta: { tx: best.tx, ty: best.ty, sc: +best.score.toFixed(2), fb: best.fb, bb: best.bb, reach: best.reach, post: best.post, gd: Math.round(best.gd) } };
+}
+
+function fallbackShot(team){
+  const b = G.ball;
+  const gx = (team === 1) ? PITCH.x : PITCH.x + PITCH.w;
+  let ux = gx - b.x, uy = (MOUTH.top + MOUTH.bot) / 2 - b.y;
+  const gd = Math.hypot(ux, uy) || 1;
+  ux /= gd; uy /= gd;
+  const cx = b.x - ux * (R_FICHA + R_BALL + 0.75);
+  const cy = b.y - uy * (R_FICHA + R_BALL + 0.75);
+  let bi = -1, bs = -1e9;
+  for (let i = 0; i < G.pieces.length; i++){
+    const p = G.pieces[i];
+    if (p.team !== team || p.keeper) continue;
+    const dx = cx - p.x, dy = cy - p.y, len = Math.hypot(dx, dy) || 1;
+    const align = (dx/len)*ux + (dy/len)*uy;
+    const sc = align - len / 2500;
+    if (sc > bs){ bs = sc; bi = i; }
+  }
+  if (bi < 0) return null;
+  const p = G.pieces[bi];
+  const dx = cx - p.x, dy = cy - p.y, len = Math.hypot(dx, dy) || 1;
+  const vEf = clamp(520 * 1.44 + FR_PIECE * len * 1.02, VMIN, VMAX);
+  return { i: bi, ux: dx/len, uy: dy/len, v: clamp(rawFor(p, vEf), VMIN, VMAX) };
+}
+
+/* ════════════════════ Entrada de puntero ════════════════════ */
+function canvasPt(e){
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+/* Control de 3 clics: (1) elegir ficha · (2) dirección · (3) potencia (distancia del clic a la ficha). */
+function clickAim(pt){
+  G.ptr = { x: pt.x, y: pt.y };
+  const p0 = G.sel ? G.pieces[G.sel.i] : null;
+
+  // ¿clic sobre una ficha propia? (si el tiro ya tiene dirección, cualquier clic vale para la potencia)
+  let hit = -1, bd = R_FICHA + 18;
+  if (!G.sel || !G.sel.dir){
+    G.pieces.forEach((p, i) => {
+      if (p.team !== G.turn || p.keeper) return;
+      const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+      if (d < bd){ bd = d; hit = i; }
+    });
+  }
+
+  if (!G.sel){                                    // clic 1: elegir jugador
+    if (hit < 0) return;
+    G.sel = { i: hit, dir: null, soft: false };
+    return updateHUD();
+  }
+  if (!G.sel.dir){                                // clic 2: dirección
+    if (hit === G.sel.i){ G.sel = null; return updateHUD(); }         // el mismo → deselecciona
+    if (hit >= 0){ G.sel = { i: hit, dir: null, soft: false }; return updateHUD(); }  // otro → cambia de jugador
+    const dx = pt.x - p0.x, dy = pt.y - p0.y, d = Math.hypot(dx, dy);
+    if (d < 12) return;                           // demasiado pegado a la ficha: no marca dirección
+    G.sel.dir = { ux: dx / d, uy: dy / d }; G.sel.soft = false;
+    return updateHUD();
+  }
+  // clic 3: potencia = proyección de la distancia del clic sobre la dirección del tiro
+  const proj = (pt.x - p0.x) * G.sel.dir.ux + (pt.y - p0.y) * G.sel.dir.uy;
+  const pw = clamp(proj / DRAG_FULL, 0, 1);
+  if (pw < 0.05){ G.sel.soft = true; return updateHUD(); }   // muy suave: no dispara
+  const i = G.sel.i, ux = G.sel.dir.ux, uy = G.sel.dir.uy;
+  G.sel = null;
+  sfx(0.12);
+  shoot(i, ux, uy, VMIN + pw * (VMAX - VMIN));
+}
+
+cv.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  if (RPD) return;
+  if (G.state !== 'aim' || G.drag) return;
+  if (isCPU(G.turn)) return;
+  const pt = canvasPt(e);
+  if (G.subSel){                                   // cambio: falta elegir el titular que sale
+    if (!subClick(pt) && e.button === 2){ G.subSel = null; updateHUD(); }
+    e.preventDefault();
+    return;
+  }
+  if (opts.clicks){
+    if (e.button === 2){ if (G.sel){ G.sel = null; updateHUD(); } return; }   // clic derecho: cancela
+    clickAim(pt);
+    e.preventDefault();
+    return;
+  }
+  let best = -1, bd = 1e9;
+  G.pieces.forEach((p, i) => {
+    if (p.team !== G.turn || p.keeper) return;
+    const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+    if (d < R_FICHA + 18 && d < bd){ bd = d; best = i; }
+  });
+  if (best < 0) return;
+  G.drag = { i: best, sx: pt.x, sy: pt.y, cx: pt.x, cy: pt.y };
+  G.hover = best;
+  cv.style.cursor = 'grabbing';
+  e.preventDefault();
+});
+
+window.addEventListener('pointermove', (e) => {
+  const pt = canvasPt(e);
+  const inside = pt.x >= 0 && pt.y >= 0 && pt.x <= W && pt.y <= H;
+  if (G.drag){
+    G.drag.cx = pt.x; G.drag.cy = pt.y;
+  } else if (inside) G.ptr = pt; else if (!opts.clicks) G.ptr = null;
+  if (!inside && !G.drag){
+    if (G.hover !== -1){ G.hover = -1; cv.style.cursor = 'default'; }
+    return;
+  }
+  if (G.drag) return;
+  const aiming = !RPD && G.state === 'aim' && !isCPU(G.turn);
+  let h = -1;
+  if (aiming && !(opts.clicks && G.sel && G.sel.dir)){
+    let bd = R_FICHA + 12;
+    G.pieces.forEach((p, i) => {
+      if (p.team !== G.turn || p.keeper) return;
+      const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+      if (d < bd){ bd = d; h = i; }
+    });
+  }
+  if (h !== G.hover) G.hover = h;
+  cv.style.cursor = opts.clicks ? (aiming ? (h >= 0 || G.sel ? 'crosshair' : 'default') : 'default')
+                                : (h >= 0 ? 'grab' : 'default');
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (G.subSel){ G.subSel = null; updateHUD(); }
+  else if (G.sel){ G.sel = null; updateHUD(); }
+});
+
+window.addEventListener('pointerup', () => {
+  if (!G.drag) return;
+  const d = G.drag;
+  G.drag = null;
+  cv.style.cursor = 'default';
+  const dx = d.cx - d.sx, dy = d.cy - d.sy;
+  const dist = Math.hypot(dx, dy);
+  const pw = Math.min(1, dist / DRAG_FULL);
+  if (dist < 8 || pw < 0.05) return;
+  shoot(d.i, dx / dist, dy / dist, VMIN + pw * (VMAX - VMIN));
+});
+window.addEventListener('pointercancel', () => {
+  G.drag = null; cv.style.cursor = 'default';
+});
+
+/* ════════════════════ Botones ════════════════════ */
+btnReset.addEventListener('click', () => { if (RPD) return; ensureAudio(); newMatch(); });
+btnMode.addEventListener('click', () => {
+  if (RPD) return;
+  opts.mode = opts.mode === 'vs' ? 'two' : opts.mode === 'two' ? 'auto' : 'vs';
+  saveOpts();
+  ensureAudio();
+  newMatch();
+});
+btnSound.addEventListener('click', () => {
+  opts.muted = !opts.muted;
+  saveOpts();
+  if (!opts.muted) ensureAudio();
+  updateHUD();
+});
+btnWalls.addEventListener('click', () => {
+  if (RPD || G.state === 'sim') return;    // en pleno tiro no se cambia (la repetición usa las paredes de cada tiro)
+  opts.walls = !opts.walls;
+  saveOpts();
+  ensureAudio();
+  updateHUD();
+});
+btnCtrl.addEventListener('click', () => {
+  if (RPD) return;
+  opts.clicks = !opts.clicks;
+  saveOpts();
+  G.sel = null; G.drag = null; G.hover = -1;
+  cv.style.cursor = 'default';
+  ensureAudio();
+  updateHUD();
+});
+
+/* Selector de formación de cada equipo: al cambiarla arranca una partida nueva con ese dibujo. */
+for (let t = 0; t < 2; t++){
+  const sel = formSel[t];
+  sel.innerHTML = FORMATIONS.map((f, i) => '<option value="' + i + '">' + f.name + '</option>').join('');
+  sel.value = String(opts.form[t]);
+  sel.addEventListener('change', () => {
+    if (RPD) return;
+    const v = +sel.value;
+    if (!(v >= 0 && v < FORMATIONS.length)) return;
+    opts.form[t] = v;
+    saveOpts();
+    ensureAudio();
+    newMatch();
+    updateHUD();
+  });
+}
+
+benchEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.bchip');
+  if (!b || b.classList.contains('dead')) return;
+  ensureAudio();
+  subPick(+b.dataset.n);
+});
+
+/* ════════════════════ Reproductor: eventos de la barra ════════════════════ */
+btnReplay.addEventListener('click', () => { ensureAudio(); replayEnter(null); });
+rbStart.addEventListener('click', () => { if (RPD) replaySeek(0); });
+rbPrev.addEventListener('click', () => replayJump(-1));
+rbNext.addEventListener('click', () => replayJump(1));
+rbEnd.addEventListener('click', () => { if (RPD) replaySeek(RPD.total); });
+rbPlay.addEventListener('click', () => replayToggle());
+rbExit.addEventListener('click', () => { ensureAudio(); replayExit(); });
+rplTime.addEventListener('input', () => { if (RPD) replaySeek(+rplTime.value); });
+rplPick.addEventListener('change', () => { if (RPD){ const m = SAVED[+rplPick.value]; if (m) replayOpen(m); } });
+rplSpeed.addEventListener('change', () => { if (RPD) RPD.speed = Math.max(0.1, +rplSpeed.value || 1); });
+window.addEventListener('keydown', (e) => {
+  if (!RPD) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+  if (e.key === ' ' && !typing){ e.preventDefault(); replayToggle(); }
+  else if (e.key === 'ArrowLeft' && !typing){ e.preventDefault(); replayJump(-1); }
+  else if (e.key === 'ArrowRight' && !typing){ e.preventDefault(); replayJump(1); }
+});
+
+/* ════════════════════ Bucle principal ════════════════════ */
+let lastT = performance.now(), acc = 0;
+
+/* Un paso de lógica del juego (independiente del dibujo, para poder probarlo). */
+function tickEngine(dtR){
+  if (G.state === 'sim'){
+    acc += dtR;
+    let guard = 0;
+    while (acc >= DT && guard++ < 60){
+      acc -= DT;
+      const g = stepSim(DT);
+      G.simTime += DT;
+      if (g >= 0){ if (g === 2) onOut(); else onGoal(g); break; }
+      if (maxSpeed() < STOP_V){ stopAll(); acc = 0; endShot(); break; }
+      if (G.simTime > 16){ stopAll(); acc = 0; endShot(); break; }
+    }
+    if (acc > 0.12) acc = 0.12;
+  } else if (G.state === 'out'){
+    G.outTimer += dtR;
+    if (G.outTimer > 1.5){
+      hideOverlay();
+      resetBallInside(G.ball.x, G.ball.y);
+      G.turn = 1 - G.turn;
+      beginTurn();
+    }
+  } else if (G.state === 'cpu'){
+    if (!RPD){                       // en repetición la IA no juega: manda lo grabado
+      G.cpuTimer += dtR;
+      if (G.cpuTimer > 0.75){
+        cpuSubs(G.turn);
+        const shot = cpuShot(G.turn) || fallbackShot(G.turn);
+        if (shot) shoot(shot.i, shot.ux, shot.uy, shot.v);
+        else { G.turn = 1 - G.turn; beginTurn(); }
+      }
+    }
+  } else if (G.state === 'over'){
+    // en CPU vs CPU la revancha arranca sola a los pocos segundos
+    if (!RPD){
+      G.overTimer += dtR;
+      if (opts.mode === 'auto' && G.overTimer > 4) newMatch();
+    }
+  } else if (G.state === 'goal'){
+    G.goalTimer += dtR;
+    if (G.goalTimer > 1.9){
+      hideOverlay();
+      if (G.score[G.goalTeam] >= WIN_SCORE){
+        G.state = 'over'; G.winner = G.goalTeam; G.overTimer = 0; showWin(); updateHUD();
+        if (REC){ saveMatch(REC); REC = null; }      // la partida terminada queda guardada
+      } else {
+        layout();
+        G.turn = 1 - G.goalTeam;
+        beginTurn();
+      }
+    }
+  }
+}
+
+/* Un cuadro: jugando normal corre el motor; en repetición manda el reproductor. */
+function tick(dtR){
+  if (RPD) return replayStep(dtR);
+  tickEngine(dtR);
+}
+
+function frame(now){
+  const dtR = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  tick(dtR);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ════════════════════ Arranque ════════════════════ */
+window.addEventListener('error', (e) => { window.__err = String(e.message || e); });
+
+fit();
+new ResizeObserver(() => fit()).observe(cv);
+newMatch();
+updateReplayUI();
+
+/* API de depuración (tests) */
+window.__rapi = {
+  G,
+  opts,
+  state(){
+    return {
+      state: G.state, turn: G.turn, score: G.score.slice(), winner: G.winner, form: opts.form.slice(), mode: opts.mode,
+      ball: { x: +G.ball.x.toFixed(2), y: +G.ball.y.toFixed(2), vx: +G.ball.vx.toFixed(2), vy: +G.ball.vy.toFixed(2) },
+      pieces: G.pieces.map((p, i) => ({ i, team: p.team, num: p.num, keeper: p.keeper, energy: +energyOf(p).toFixed(3), x: +p.x.toFixed(1), y: +p.y.toFixed(1), vx: +p.vx.toFixed(1), vy: +p.vy.toFixed(1) }))
+    };
+  },
+  shoot(i, ux, uy, v){ shoot(i, ux, uy, v); },
+  benchOf(t){ return benchOf(t); },
+  subPick(n){ subPick(n); },
+  doSub(team, numSub, i){ return doSub(team, numSub, i); },
+  cpuSubs(t){ cpuSubs(t); },
+  step(n){
+    for (let k = 0; k < (n || 1); k++){
+      const g = stepSim(DT);
+      G.simTime += DT;
+      if (g >= 0){ if (g === 2){ onOut(); return { res: 'out' }; } onGoal(g); return { res: 'goal', team: g }; }
+      if (maxSpeed() < STOP_V){ stopAll(); endShot(); return { res: 'stopped' }; }
+      if (G.simTime > 16){ stopAll(); endShot(); return { res: 'timeout' }; }
+    }
+    return { res: 'running', speed: +maxSpeed().toFixed(1) };
+  },
+  runToRest(maxSteps){
+    let n = 0, r = { res: 'running' };
+    while (n++ < (maxSteps || 2500)){
+      r = this.step(1);
+      if (r.res !== 'running') break;
+    }
+    return r;
+  },
+  setBall(x, y, vx, vy){
+    G.ball.x = x; G.ball.y = y; G.ball.vx = vx || 0; G.ball.vy = vy || 0;
+  },
+  setPiece(i, x, y){ const p = G.pieces[i]; p.x = x; p.y = y; p.vx = 0; p.vy = 0; },
+  cpuShot(){ return cpuShot(G.turn); },
+  tick(dtR){ tick(dtR || 1/60); },
+  render(){ draw(); },
+  forceTurn(t){ G.turn = t; beginTurn(); },
+  previewShot(p, ux, uy, v0){ return previewShot(p, ux, uy, v0); },
+  reset(){ newMatch(); },
+  clickAt(x, y){ if (!subClick({ x, y })) clickAim({ x, y }); },
+  replay: {
+    enter(i){ replayEnter(i); }, exit(){ replayExit(); }, seek(k){ replaySeek(k); }, toggle(){ replayToggle(); },
+    jump(d){ replayJump(d); }, open(i){ replayOpen(SAVED[i]); },
+    state(){ return RPD ? { at: RPD.at, shot: RPD.shotIdx, total: RPD.total, running: RPD.running, speed: RPD.speed, events: RPD.rec.events.length } : null; }
+  },
+  saved(){ return SAVED.map(m => ({ ts: m.ts, score: m.score, winner: m.winner, partial: !!m.partial, form: m.form.slice(), events: m.events.length })); },
+  recEvents(){ return REC ? JSON.parse(JSON.stringify(REC.events)) : []; },
+  finish(){ if (!opts.muted) opts.muted = true; }
+};
+
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
