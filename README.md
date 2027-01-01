@@ -17,8 +17,12 @@ python3 -m http.server 8899 --directory .
 
 - **Tiro:** arrastrá una ficha hacia atrás como con una paleta y soltá; la potencia sale de la distancia del tirón. También está el control opcional de 3 clics: ficha → dirección → potencia.
 - **Posesión:** es del último que tocó la pelota. Si la tocás y el rival no la toca después, seguís jugando; si en tu turno no la tocás, pasa el rival.
+- **Offside:** si tirás y la pelota toca después a un compañero que estaba en posición adelantada (más cerca del arco rival que la pelota en el momento del tiro), perdés la posesión y saca el rival. Se mide al pegarle: el que tira no cuenta. Al saque inicial nadie está adelantado.
 - **Afuera:** con las paredes apagadas (opcional), si te pasás de potencia la pelota se va afuera y saca el rival.
-- **Energía:** cada ficha tiene su barra; cuanto más la usás, menos potencia (con la barra roja pega la mitad). El arquero no se cansa.
+- **Energía:** cada ficha tiene su barra; cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, conserva sólo el 12 %: apenas se mueve). El arquero no se cansa. Se descansa un poco al cambiar el turno y entero con cada suplente.
+- **Choques:** la pelota golpea a las fichas pero casi no las corre (una ficha pesada aguanta el impacto y se mueve unos pocos centímetros); al revés, la ficha le pega a la pelota con fuerza ×1,88.
+- **Azar por potencia:** con poca potencia el tiro sale derecho; con potencia alta la dirección se sortea en un cono que crece con el cuadrado de la potencia (hasta ±5,7° al tope). El desvío ya sale sorteado, así que la repetición lo reproduce igual.
+- **Cancha:** tablero de 1344×784 con líneas escaladas 1,4× respecto del primer prototipo.
 - **Suplentes:** 4 por equipo (12–15). En tu turno tocá un chip del banco y después el titular que sale; el que entra viene fresco.
 - **Formaciones:** 5 clásicas por equipo (4-3-3, 4-4-2, 3-5-2, 4-2-3-1, 5-3-2) al iniciar el partido.
 - **Modos:** 1 jugador vs CPU, 2 jugadores, o CPU contra CPU (revancha automática a los 4 s).
@@ -30,10 +34,10 @@ Cada partida terminada (o a medias) se graba en el cliente como la lista de juga
 
 - **🎬 Repetición (n)** abre el reproductor: `⏮ ⏪ ▶/⏸ ⏩ ⏭`, barra de tiempo, selector de partida y velocidad ×0,25 a ×4.
 - Teclado: espacio = play/pausa, ← → = jugada anterior/siguiente.
-- Se guardan hasta 30 partidas en `localStorage` (`rapigol.matches.v1`).
-- Los tiros de la IA llevan ruido deliberado (`Math.random`); quedan grabados tal como salieron, por eso la repetición no depende del azar.
+- Se guardan hasta 30 partidas en `localStorage` (`rapigol.matches.v2`).
+- Los tiros de la IA llevan ruido deliberado (`Math.random`) y los tiros fuertes llevan el desvío por potencia; ambos quedan grabados ya sorteados (la dirección guardada es la que salió), por eso la repetición no depende del azar.
 
-Si se cambia la física, las partidas guardadas con una versión anterior pueden dejar de reproducirse exactamente igual (el formato no lleva versión).
+La clave de `localStorage` lleva versión: al cambiar la física se subió a `v2` y las partidas guardadas con una versión anterior se descartan solas.
 
 ## Licencia
 

@@ -36,7 +36,7 @@ button:hover{background:rgba(255,228,175,.16); border-color:rgba(255,214,150,.45
 button:active{transform: translateY(1px)}
 button:focus-visible{outline:2px solid #e9b96a; outline-offset:2px}
 .stage{position:relative; border-radius:16px; overflow:hidden; box-shadow: 0 26px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,220,160,.10); background:#c9a066}
-canvas{display:block; width:100%; height:auto; aspect-ratio:1000 / 600; touch-action:none; -webkit-user-select:none; user-select:none}
+canvas{display:block; width:100%; height:auto; aspect-ratio:1344 / 784; touch-action:none; -webkit-user-select:none; user-select:none}
 .overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s ease; padding:16px}
 .overlay.show{opacity:1; background: radial-gradient(ellipse at center, rgba(16,8,3,.62) 0%, rgba(16,8,3,.30) 45%, rgba(16,8,3,0) 75%)}
 .overlay .big{font-family: Georgia, "Times New Roman", serif; font-weight:700; font-size:clamp(44px, 9vw, 104px); letter-spacing:.04em; line-height:1; text-shadow: 0 6px 26px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.6)}
@@ -113,7 +113,7 @@ footer{display:flex; flex-direction:column; gap:4px}
   </div>
 
   <div class="stage" id="stage">
-    <canvas id="cv" width="1000" height="600" aria-label="Mesa de juego Rapigol"></canvas>
+    <canvas id="cv" width="1344" height="784" aria-label="Mesa de juego Rapigol"></canvas>
     <div class="overlay" id="ov" aria-live="polite"></div>
   </div>
 
@@ -134,7 +134,7 @@ footer{display:flex; flex-direction:column; gap:4px}
 
   <footer>
     <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
-    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia (con la barra roja pega la mitad) · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
   </footer>
 </main>
 
@@ -143,28 +143,35 @@ footer{display:flex; flex-direction:column; gap:4px}
 'use strict';
 
 /* ════════════════════ Constantes ════════════════════ */
-const W = 1000, H = 600;
-const PITCH = { x: 70, y: 70, w: 860, h: 460 };
-const MOUTH = { top: 228, bot: 372 };
-const GOAL_DEPTH = 52;
+const W = 1344, H = 784;                     // mesa: la cancha es 1,4 veces la de antes
+const PITCH = { x: 70, y: 70, w: 1204, h: 644 };
+const MOUTH = { top: H/2 - 72, bot: H/2 + 72 };
+const GOAL_DEPTH = 60;
 const R_FICHA = 15, R_KEEPER = 21, R_BALL = 7.5, R_POST = 4;
 const M_FICHA = 3, M_BALL = 1;
+/* La pelota es liviana frente a las fichas: cuando la pelota choca contra una ficha, la ficha pesa
+   B_HIT veces más en ese choque (apenas se corre); el empuje ficha→pelota sale con BALL_K. */
+const B_HIT = 10;
 const E_PIECE = 0.92, E_BALL = 0.94, E_WALL = 0.78, E_POST = 0.86;
+const BALL_K = (1 + E_BALL) / (1 / M_BALL + 1 / (M_FICHA * B_HIT));     // ≈ 1,877
 const FR_PIECE = 2.0, FR_BALL = 1.35;        // rozamiento: v(x) = v0 − FR·x (por tramo)
 const DRAG_FULL = 200, VMIN = 350, VMAX = 1500;
 const STOP_V = 9, DT = 1 / 120, WIN_SCORE = 5;
-/* Cansancio: cada ficha de campo tiene su energía (0..1). Al patear gasta según el esfuerzo,
-   y con poca energía pega más suave (EN_FAT = fracción de potencia que conserva agotada).
-   Las que no patean descansan un poco al cambiar el turno. */
-const EN_FAT = 0.5, EN_COST_MIN = 0.05, EN_COST_MAX = 0.25, EN_REST = 0.03;
+const SHOT_SPREAD = 0.10;                    // cono de error angular con la potencia al tope (rad): crece con pw²
+const OFF_MARGIN = R_BALL;                   // offside: tiene que estar adelantada a la pelota más que esto
+/* Cansancio: cada ficha de campo tiene su energía (0..1). Al patear gasta según el esfuerzo, y con
+   poca energía pega mucho más suave y recorre mucho menos: fatMult = EN_FAT + (1 − EN_FAT)·energía^EN_FAT_EXP
+   (agotada conserva sólo EN_FAT, o sea 12 %: apenas se mueve). Las que no patean descansan al cambiar el turno. */
+const EN_FAT = 0.12, EN_FAT_EXP = 1.4, EN_COST_MIN = 0.05, EN_COST_MAX = 0.25, EN_REST = 0.03;
 const TEAMS = [
   { name: 'CELESTE', color: '#5fb0dc', dark: '#1f587a' },
   { name: 'ROJO',    color: '#d4503a', dark: '#6e1c10' }
 ];
 /* Plantel: 1 arquero + 10 de campo (2..11) + 4 suplentes (12..15). */
 const SUPLENTES = [12, 13, 14, 15];
-/* Formaciones clásicas: puestos [x, y, número]. El primero es el arquero (x = 100); el número va
-   de arriba hacia abajo en cada línea. CELESTE ataca a la derecha y ROJO es el espejo en x (W − x).
+/* Formaciones clásicas: puestos [x, y, número] pensados en la cancha de 860×460 (layout() los escala a
+   la cancha actual). El primero es el arquero (x = 100); el número va de arriba hacia abajo en cada
+   línea. CELESTE ataca a la derecha y ROJO es el espejo en x (W − x).
    La 4-3-3 es el planteo 1 · 3-6-2-4 · 10-5-8 · 11-9-7 (10 fichas + arquero por bando). */
 function linea(x, ys, nums){ return ys.map((y, i) => [x, y, nums[i]]); }
 const FORMATIONS = [
@@ -283,7 +290,7 @@ function isCPU(team){ return opts.mode === 'auto' || (opts.mode === 'vs' && team
    reproduce la partida idéntica: se puede ver, pausar, retroceder jugada por jugada o adelantarla.
    Los tiros de la IA quedan grabados con el ruido que sacó en su momento, así que no hace falta
    reproducir el azar. */
-const MATCH_KEY = 'rapigol.matches.v1';
+const MATCH_KEY = 'rapigol.matches.v2';    // v2: otra física (cancha 1,4×, offside, pelota liviana, desvío por potencia)
 const MAX_SAVED = 30;
 let SAVED = [];        // partidas guardadas (la más reciente primero)
 let REC = null;        // grabación de la partida en curso
@@ -296,6 +303,7 @@ function loadSaved(){
   } catch (e){ SAVED = []; }
 }
 loadSaved();
+try { localStorage.removeItem('rapigol.matches.v1'); } catch (e){}   // las del formato viejo ya no se pueden reproducir
 function persistSaved(){ try { localStorage.setItem(MATCH_KEY, JSON.stringify(SAVED)); } catch (e){} }
 function savedLabel(m){
   const t = new Date(m.ts || Date.now()), p2 = n => String(n).padStart(2, '0');
@@ -368,7 +376,7 @@ function snapState(){
     ball: { x: G.ball.x, y: G.ball.y, vx: G.ball.vx, vy: G.ball.vy },
     turn: G.turn, score: G.score.slice(), state: G.state, winner: G.winner, goalTeam: G.goalTeam,
     goalTimer: G.goalTimer, outTimer: G.outTimer, overTimer: G.overTimer, simTime: G.simTime,
-    keep: G.keep, keepWhy: G.keepWhy, lastShooter: G.lastShooter, shot: G.shot ? { ...G.shot } : null,
+    keep: G.keep, keepWhy: G.keepWhy, offsideNum: G.offsideNum, lastShooter: G.lastShooter, shot: G.shot ? { ...G.shot } : null,
     st: [G.st[0].slice(), G.st[1].slice()], xi: [G.xi[0].slice(), G.xi[1].slice()]
   };
 }
@@ -377,7 +385,7 @@ function restoreSnap(s){
   G.ball.x = s.ball.x; G.ball.y = s.ball.y; G.ball.vx = s.ball.vx; G.ball.vy = s.ball.vy;
   G.turn = s.turn; G.score = s.score.slice(); G.state = s.state; G.winner = s.winner; G.goalTeam = s.goalTeam;
   G.goalTimer = s.goalTimer; G.outTimer = s.outTimer; G.overTimer = s.overTimer; G.simTime = s.simTime;
-  G.keep = s.keep; G.keepWhy = s.keepWhy; G.lastShooter = s.lastShooter;
+  G.keep = s.keep; G.keepWhy = s.keepWhy; G.offsideNum = s.offsideNum || 0; G.lastShooter = s.lastShooter;
   G.shot = s.shot ? { ...s.shot } : null;
   G.st[0] = s.st[0].slice(); G.st[1] = s.st[1].slice();
   G.xi[0] = s.xi[0].slice(); G.xi[1] = s.xi[1].slice();
@@ -412,7 +420,7 @@ function replaySeek(k){
     if (ev.t === 'sub'){ R.at++; doSub(ev.team, ev.num, ev.i); continue; }
     R.at++; R.shotIdx++;
     opts.walls = ev.w ? true : false;
-    shoot(ev.i, ev.ux, ev.uy, ev.v);
+    shoot(ev.i, ev.ux, ev.uy, ev.v, true);
     driveToBoundary();
     R.cache.push({ k: R.shotIdx, at: R.at, walls: opts.walls, snap: snapState() });
   }
@@ -435,7 +443,7 @@ function replayStep(dtR){
     if (ev.t === 'sub'){ doSub(ev.team, ev.num, ev.i); updateReplayUI(); return; }
     R.shotIdx++;
     opts.walls = ev.w ? true : false;
-    shoot(ev.i, ev.ux, ev.uy, ev.v);
+    shoot(ev.i, ev.ux, ev.uy, ev.v, true);
     updateReplayUI(); updateHUD();
     return;
   }
@@ -485,7 +493,7 @@ function updateReplayUI(){
 }
 const G = {
   pieces: [],
-  ball: { x: 500, y: 300, vx: 0, vy: 0, r: R_BALL, m: M_BALL, kind: 'ball' },
+  ball: { x: W/2, y: H/2, vx: 0, vy: 0, r: R_BALL, m: M_BALL, kind: 'ball' },
   turn: 0, score: [0, 0], state: 'aim', winner: -1, goalTeam: 0, goalTimer: 0,
   drag: null, hover: -1, simTime: 0, cpuTimer: 0, outTimer: 0,
   ptr: null, sel: null,          // control de 3 clics: último punto del puntero y jugada a medias
@@ -494,15 +502,16 @@ const G = {
   subSel: null,                                 // suplente elegido para el cambio
   lastShooter: -1,
   overTimer: 0,
-  shot: null, keep: false, keepWhy: ''
+  shot: null, keep: false, keepWhy: '', offsideNum: 0
 };
 
-/* Energía de una ficha (el arquero no se cansa) y multiplicador de potencia por cansancio. */
+/* Energía de una ficha (el arquero no se cansa) y multiplicador de potencia/recorrido por cansancio.
+   Con la energía al tope rinde 1; agotada conserva sólo EN_FAT (12 %): apenas se mueve. */
 function energyOf(p){ return p.keeper ? 1 : G.st[p.team][p.num]; }
 function setEnergy(p, e){ if (!p.keeper) G.st[p.team][p.num] = clamp(e, 0, 1); }
-function fatMult(p){ return EN_FAT + (1 - EN_FAT) * energyOf(p); }
+function fatMult(p){ return EN_FAT + (1 - EN_FAT) * Math.pow(energyOf(p), EN_FAT_EXP); }
 /* Velocidad "nominal" que hay que pedirle a shoot() para que, con el cansancio, la ficha salga a vEf. */
-function rawFor(p, vEf){ const fm = fatMult(p); return vEf <= VMIN ? vEf : VMIN + (vEf - VMIN) / fm; }
+function rawFor(p, vEf){ return vEf / fatMult(p); }
 
 /* Suplentes de un equipo: los números del plantel que no están en cancha. */
 function benchOf(team){
@@ -579,21 +588,23 @@ function renderBench(){
 
 function layout(){
   G.pieces = [];
+  const fx = PITCH.w / 860, fy = PITCH.h / 460;      // las formaciones están pensadas en la cancha de 860×460
   for (let t = 0; t < 2; t++){
     const slots = FORMATIONS[opts.form[t]].slots;
     slots.forEach((s, k) => {
       const keeper = k === 0;                       // el primer puesto es el arco
       const num = G.xi[t][k];
+      const sx = PITCH.x + (s[0] - 70) * fx, sy = PITCH.y + (s[1] - 70) * fy;
       G.pieces.push({
         team: t, keeper, num,
-        x: t === 0 ? s[0] : W - s[0], y: s[1], vx: 0, vy: 0,
+        x: t === 0 ? sx : W - sx, y: sy, vx: 0, vy: 0,
         r: keeper ? R_KEEPER : R_FICHA,
         m: keeper ? Infinity : M_FICHA,
         kind: keeper ? 'keeper' : 'ficha'
       });
     });
   }
-  G.ball.x = 500; G.ball.y = 300; G.ball.vx = 0; G.ball.vy = 0;
+  G.ball.x = W / 2; G.ball.y = H / 2; G.ball.vx = 0; G.ball.vy = 0;
 }
 
 /* ════════════════════ Física ════════════════════ */
@@ -608,13 +619,18 @@ function collide(a, b, e){
     const otro = a.kind === 'ball' ? b : (b.kind === 'ball' ? a : null);
     if (otro && otro.kind !== 'ball'){
       G.shot.last = otro.team;
-      if (otro.team === G.shot.team) G.shot.self = true;
-      else G.shot.opp = true;
+      if (otro.team === G.shot.team){
+        G.shot.self = true;
+        // offside: la pelota le pegó a un compañero que estaba adelantado cuando se tiró
+        if (G.shot.off && G.shot.offside === null && G.shot.off.has(otro.num)) G.shot.offside = otro.num;
+      } else G.shot.opp = true;
     }
   }
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = rr - d;
-  const ia = a.m === Infinity ? 0 : 1 / a.m;
-  const ib = b.m === Infinity ? 0 : 1 / b.m;
+  const isBall = (a.kind === 'ball') !== (b.kind === 'ball');
+  const heavy = M_FICHA * B_HIT;                 // en choques pelota↔ficha, la ficha casi no se corre
+  const inv = (o) => o.m === Infinity ? 0 : ((isBall && o.kind !== 'ball') ? 1 / heavy : 1 / o.m);
+  const ia = inv(a), ib = inv(b);
   const isum = ia + ib;
   if (isum === 0) return;
   a.x -= nx * pen * (ia / isum); a.y -= ny * pen * (ia / isum);
@@ -803,28 +819,29 @@ function drawMarkings(c){
 }
 function paintedLines(c, x, y, w, h, cx, cy, shadow){
   const off = shadow ? 2 : 0;
+  const k = w / 860;                             // las medidas de las líneas son para la cancha de 860×460
   c.save();
   c.translate(0, off);
   c.strokeRect(x, y, w, h);
   c.beginPath(); c.moveTo(cx, y); c.lineTo(cx, y + h); c.stroke();
-  c.beginPath(); c.arc(cx, cy, 60, 0, Math.PI*2); c.stroke();
+  c.beginPath(); c.arc(cx, cy, 60*k, 0, Math.PI*2); c.stroke();
   if (!shadow){ c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI*2); c.fill(); }
   for (const s of [-1, 1]){
     if (s < 0){
-      c.strokeRect(x, cy - 112, 126, 224);
-      c.strokeRect(x, cy - 84, 52, 168);
+      c.strokeRect(x, cy - 112*k, 126*k, 224*k);
+      c.strokeRect(x, cy - 84*k, 52*k, 168*k);
     } else {
-      c.strokeRect(x + w - 126, cy - 112, 126, 224);
-      c.strokeRect(x + w - 52, cy - 84, 52, 168);
+      c.strokeRect(x + w - 126*k, cy - 112*k, 126*k, 224*k);
+      c.strokeRect(x + w - 52*k, cy - 84*k, 52*k, 168*k);
     }
-    const px = s < 0 ? x + 92 : x + w - 92;
+    const px = s < 0 ? x + 92*k : x + w - 92*k;
     if (!shadow){ c.beginPath(); c.arc(px, cy, 3.4, 0, Math.PI*2); c.fill(); }
     c.beginPath();
-    if (s < 0) c.arc(px, cy, 52, -Math.PI/3, Math.PI/3);
-    else       c.arc(px, cy, 52, Math.PI - Math.PI/3, Math.PI + Math.PI/3);
+    if (s < 0) c.arc(px, cy, 52*k, -Math.PI/3, Math.PI/3);
+    else       c.arc(px, cy, 52*k, Math.PI - Math.PI/3, Math.PI + Math.PI/3);
     c.stroke();
   }
-  const cr = 14;
+  const cr = 14*k;
   c.beginPath(); c.arc(x, y, cr, 0, Math.PI/2); c.stroke();
   c.beginPath(); c.arc(x + w, y, cr, Math.PI/2, Math.PI); c.stroke();
   c.beginPath(); c.arc(x + w, y + h, cr, Math.PI, Math.PI*1.5); c.stroke();
@@ -908,7 +925,7 @@ function renderBackground(){
   drawGoal(c, 'R');
 
   // viñeta
-  const vg = c.createRadialGradient(W/2, H/2, 220, W/2, H/2, 640);
+  const vg = c.createRadialGradient(W/2, H/2, W*0.22, W/2, H/2, W*0.64);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(36,16,2,.36)');
   c.fillStyle = vg; c.fillRect(0, 0, W, H);
@@ -1024,7 +1041,7 @@ function previewShot(p, ux, uy, v0){
   const nd = Math.hypot(nx, ny) || 1; nx /= nd; ny /= nd;
   const cos = Math.max(0, nx*ux + ny*uy);
   const vc = Math.max(0, v0 - FR_PIECE * tEntry);
-  const vb = 1.44 * vc * cos;                          // (1+e)·m_f/(m_f+m_b)
+  const vb = BALL_K * vc * cos;                        // (1+e)·m_f/(m_f+m_b) con la ficha pesada del choque
   out.hitsBall = true;
   out.contact = { x: cx, y: cy };
   out.ballN = { x: nx, y: ny };
@@ -1142,8 +1159,8 @@ function drawAimDir(c, p, ux, uy){
 /* Guía completa de un tiro: línea, paleta, flecha, anillo de potencia y vista previa del balón. */
 function drawAimPower(c, p, ux, uy, pwRaw){
   const fm = fatMult(p);
-  const pw = pwRaw * fm;                       // potencia efectiva, ya con el cansancio
-  const v0 = VMIN + pw * (VMAX - VMIN);
+  const pw = pwRaw * fm;                       // potencia efectiva (0..1), ya con el cansancio
+  const v0 = (VMIN + pwRaw * (VMAX - VMIN)) * fm;   // velocidad con la que sale la ficha
 
   // guía hasta el borde
   const L = rayLen(p.x, p.y, ux, uy);
@@ -1336,19 +1353,35 @@ function fit(){
 }
 
 /* ════════════════════ Reglas de juego ════════════════════ */
-function shoot(i, ux, uy, v){
+function shoot(i, ux, uy, v, raw){
   const p = G.pieces[i];
-  if (REC && !RPD) REC.events.push({ t: 'shot', i, ux, uy, v, w: !!opts.walls });   // queda para la repetición
-  const fm = fatMult(p);                                   // el cansancio le come potencia
-  const vEf = v <= VMIN ? v * fm : VMIN + (v - VMIN) * fm;
+  const pw = clamp((v - VMIN) / (VMAX - VMIN), 0, 1);     // potencia pedida (0 = lo más suave)
+  if (!raw){
+    // desvío por potencia: suave sale derecho, fuerte se abre en un cono que crece con pw²
+    const th = (Math.random()*2 - 1) * SHOT_SPREAD * pw * pw;
+    const c = Math.cos(th), s = Math.sin(th);
+    const nx = ux*c - uy*s, ny = ux*s + uy*c;
+    ux = nx; uy = ny;
+  }
+  // queda grabado para la repetición con el desvío ya aplicado: al repetir se pasa raw = true
+  if (REC && !RPD) REC.events.push({ t: 'shot', i, ux, uy, v, w: !!opts.walls });
+  const fm = fatMult(p);                                   // el cansancio le come potencia y recorrido
+  const vEf = v * fm;
   p.vx = ux * vEf; p.vy = uy * vEf;
   const esfuerzo = clamp((vEf - VMIN) / (VMAX - VMIN), 0, 1);
   setEnergy(p, energyOf(p) - (EN_COST_MIN + EN_COST_MAX * esfuerzo));   // gasta según lo que le pegó
   G.lastShooter = i;
   ensureAudio();
   G.state = 'sim'; G.simTime = 0; G.drag = null; G.hover = -1; G.sel = null; G.subSel = null;
-  G.shot = { team: G.turn, last: null, self: false, opp: false };
-  G.keep = false; G.keepWhy = '';
+  // offside: compañeros que en este momento están más cerca del arco rival que la pelota
+  const dir = G.turn === 0 ? 1 : -1;
+  const off = new Set();
+  for (const q of G.pieces){
+    if (q.team !== G.turn || q.keeper || q === p) continue;
+    if (dir * (q.x - G.ball.x) > OFF_MARGIN) off.add(q.num);
+  }
+  G.shot = { team: G.turn, last: null, self: false, opp: false, offside: null, off };
+  G.keep = false; G.keepWhy = ''; G.offsideNum = 0;
   acc = 0;
   cv.style.cursor = 'default';
   sfx(0.32);
@@ -1358,6 +1391,13 @@ function shoot(i, ux, uy, v){
 function endShot(){
   const s = G.shot || { team: G.turn, last: null, self: false, opp: false };
   G.shot = null;
+  // Offside: el que tiró pierde la posesión si la pelota le pegó a un compañero en posición adelantada.
+  if (s.offside !== null && s.offside !== undefined){
+    G.keep = false; G.keepWhy = 'offside'; G.offsideNum = s.offside;
+    G.turn = 1 - s.team;
+    beginTurn();
+    return;
+  }
   // La posesión le queda al último equipo que tocó la pelota (ficha o arquero).
   // Si el que tiró no la tocó en su turno, pasa el otro equipo.
   const next = (s.last === null) ? 1 - G.turn : s.last;
@@ -1478,8 +1518,12 @@ function updateHUD(){
     case 'goal': msg = '¡Gol de ' + TEAMS[G.goalTeam].name + '!'; break;
     case 'out':  msg = '¡Afuera! La pelota salió de la cancha: saca ' + TEAMS[1 - G.turn].name; break;
     case 'sim':  msg = 'Corriendo la pelota…'; break;
-    case 'cpu':  msg = TEAMS[G.turn].name + ' está pensando el tiro…' + (G.keep ? ' (sigue de turno)' : ''); break;
+    case 'cpu':  msg = (G.keepWhy === 'offside' ? '¡Offside! ' + TEAMS[1 - G.turn].name + ' #' + G.offsideNum + ' estaba adelantado: pierde la posesión. ' : '')
+                       + TEAMS[G.turn].name + ' está pensando el tiro…' + (G.keep ? ' (sigue de turno)' : ''); break;
     default: {
+      const offTxt = G.keepWhy === 'offside'
+        ? '¡Offside! La pelota le pegó a ' + TEAMS[1 - G.turn].name + ' #' + G.offsideNum + ' en posición adelantada: ' + TEAMS[1 - G.turn].name + ' pierde la posesión. '
+        : '';
       const whyTxt = G.keepWhy === 'last' ? 'la última la tocó ' + TEAMS[G.turn].name
                    : 'el rival no tocó la pelota';
       const keep = G.keep ? 'Sigue ' + TEAMS[G.turn].name + ': ' + whyTxt + '. ' : '';
@@ -1491,9 +1535,9 @@ function updateHUD(){
                    : (!G.sel.dir ? 'Clic 2: marcá hacia dónde pegás'
                                  : (G.sel.soft ? 'Muy suave: hacé clic más lejos de la ficha (la potencia es la distancia)'
                                                : 'Clic 3: la potencia — cuanto más lejos de la ficha, más fuerte'));
-        msg = keep + (otro ? otro + ' · ' : '') + paso;
+        msg = offTxt + keep + (otro ? otro + ' · ' : '') + paso;
       } else {
-        msg = keep + (G.keep ? 'Elegí otra ficha y tirá de nuevo'
+        msg = offTxt + keep + (G.keep ? 'Elegí otra ficha y tirá de nuevo'
                              : (opts.mode === 'two' ? 'Turno de ' + TEAMS[G.turn].name + ': arrastrá una ficha y soltá'
                                                : 'Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá'));
       }
@@ -1514,7 +1558,7 @@ const AIM_ERR = 0.04;   // error de ejecución del ROJO, en la dirección del ba
 function cpuShot(team){
   const b = G.ball;
   const gx = (team === 1) ? PITCH.x : PITCH.x + PITCH.w;
-  const nearY = b.y < 300 ? MOUTH.top + 30 : MOUTH.bot - 30;
+  const nearY = b.y < H / 2 ? MOUTH.top + 30 : MOUTH.bot - 30;
   const targets = [
     { x: gx, y: nearY },
     { x: gx, y: MOUTH.top + 30 }, { x: gx, y: MOUTH.bot - 30 },
@@ -1558,18 +1602,18 @@ function cpuShot(team){
         }
       }
       const wantBall = gd * 1.35 + 130;
-      const v0raw = wantBall / (1.44 * align + 1e-6) + FR_PIECE * len;
+      const v0raw = wantBall / (BALL_K * align + 1e-6) + FR_PIECE * len;
       const v0 = Math.min(v0raw, VMAX);
-      const vcEff = Math.max(0, VMIN + (v0 - VMIN) * fatMult(p) - FR_PIECE * len);
-      const reachable = vcEff * 1.44 * align >= gd * 1.02;
-      let sc = align * 1.6 - len / 900 - (1 - energyOf(p)) * 0.55;
+      const vcEff = Math.max(0, v0 * fatMult(p) - FR_PIECE * len);
+      const reachable = vcEff * BALL_K * align >= gd * 1.02;
+      let sc = align * 1.6 - len / 1260 - (1 - energyOf(p)) * 0.55;
       sc += reachable ? 0 : -2.2;
       sc -= fichaBlocked * 2.5;
       sc -= ballBlocked * 1.8;
       if (keeperBlock) sc -= 0.6;
       if (postHit) sc -= 1.0;
       if (ballBlocked === 0 && fichaBlocked === 0) sc += 1.0;
-      sc += gd < 260 ? 0.45 : 0.1;
+      sc += gd < 360 ? 0.45 : 0.1;
       if (sc > best.score){ best.score = sc; best.i = i; best.tx = tg.x; best.ty = tg.y; best.fb = fichaBlocked; best.bb = ballBlocked; best.reach = reachable; best.post = postHit; best.gd = gd; }
     }
   }
@@ -1587,10 +1631,10 @@ function cpuShot(team){
   const d1x = dx / len, d1y = dy / len;
   const align = d1x*u2x + d1y*u2y;
   if (align < 0.35) return fallbackShot(team);
-  const tLine = Math.abs(u2x) > 1e-4 ? (gx - b.x) / u2x : 500;
+  const tLine = Math.abs(u2x) > 1e-4 ? (gx - b.x) / u2x : PITCH.w;
   const gd2 = Math.max(40, tLine);
   const wantBall = gd2 * 1.35 + 130;
-  const vc = wantBall / (1.44 * align);
+  const vc = wantBall / (BALL_K * align);
   const vEf = clamp(vc * (1 + (Math.random()*2 - 1) * 0.03) + FR_PIECE * len, VMIN, VMAX);
   const v0 = clamp(rawFor(p, vEf), VMIN, VMAX);
   return { i: best.i, ux: d1x, uy: d1y, v: v0, vEf: Math.round(vEf), meta: { tx: best.tx, ty: best.ty, sc: +best.score.toFixed(2), fb: best.fb, bb: best.bb, reach: best.reach, post: best.post, gd: Math.round(best.gd) } };
@@ -1616,7 +1660,7 @@ function fallbackShot(team){
   if (bi < 0) return null;
   const p = G.pieces[bi];
   const dx = cx - p.x, dy = cy - p.y, len = Math.hypot(dx, dy) || 1;
-  const vEf = clamp(520 * 1.44 + FR_PIECE * len * 1.02, VMIN, VMAX);
+  const vEf = clamp(520 * BALL_K + FR_PIECE * len * 1.02, VMIN, VMAX);
   return { i: bi, ux: dx/len, uy: dy/len, v: clamp(rawFor(p, vEf), VMIN, VMAX) };
 }
 
@@ -1905,7 +1949,7 @@ window.__rapi = {
       pieces: G.pieces.map((p, i) => ({ i, team: p.team, num: p.num, keeper: p.keeper, energy: +energyOf(p).toFixed(3), x: +p.x.toFixed(1), y: +p.y.toFixed(1), vx: +p.vx.toFixed(1), vy: +p.vy.toFixed(1) }))
     };
   },
-  shoot(i, ux, uy, v){ shoot(i, ux, uy, v); },
+  shoot(i, ux, uy, v, raw){ shoot(i, ux, uy, v, raw === false ? false : true); },   // raw=false: con el desvío por potencia
   benchOf(t){ return benchOf(t); },
   subPick(n){ subPick(n); },
   doSub(team, numSub, i){ return doSub(team, numSub, i); },
