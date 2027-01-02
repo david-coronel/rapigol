@@ -134,7 +134,7 @@ footer{display:flex; flex-direction:column; gap:4px}
 
   <footer>
     <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
-    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera); los aros ámbar, al armarte el tiro, señalan a los compañeros que están adelantados · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (en la mitad rival y más cerca de su arco que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera); los aros ámbar, al armarte el tiro, señalan a los compañeros adelantados (en la mitad rival y más adelante que la pelota): si la pelota los toca, offside; en tu propio campo nunca hay offside · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
   </footer>
 </main>
 
@@ -159,6 +159,7 @@ const DRAG_FULL = 200, VMIN = 350, VMAX = 1500;
 const STOP_V = 9, DT = 1 / 120, WIN_SCORE = 5;
 const SHOT_SPREAD = 0.10;                    // cono de error angular con la potencia al tope (rad): crece con pw²
 const OFF_MARGIN = R_BALL;                   // offside: tiene que estar adelantada a la pelota más que esto
+const HALFWAY = W / 2;                       // offside: sólo en la mitad rival (en su propio campo no hay offside)
 /* Cansancio: cada ficha de campo tiene su energía (0..1). Al patear gasta según el esfuerzo, y con
    poca energía pega mucho más suave y recorre mucho menos: fatMult = EN_FAT + (1 − EN_FAT)·energía^EN_FAT_EXP
    (agotada conserva sólo EN_FAT, o sea 12 %: apenas se mueve). Las que no patean descansan al cambiar el turno. */
@@ -1330,18 +1331,29 @@ function drawAim(c, ctx){
 }
 
 const ctx = cv.getContext('2d');
-/* Aros ámbar: compañeros que están adelantados respecto de la pelota; si la pelota los toca tras el tiro, offside. */
+/* Un compañero está «adelantado» si está en la mitad rival y más cerca del arco rival que la pelota.
+   En su propio campo no hay offside (como en el fútbol). El que tira y el arquero no cuentan. */
+function offsideSet(team, ballX, shooter){
+  const dir = team === 0 ? 1 : -1, off = new Set();
+  for (const q of G.pieces){
+    if (q.team !== team || q.keeper || q === shooter) continue;
+    if (dir * (q.x - ballX) <= OFF_MARGIN) continue;         // atrás o a la par de la pelota
+    if (dir * (q.x - HALFWAY) <= 0) continue;               // en su propio campo no hay offside
+    off.add(q.num);
+  }
+  return off;
+}
+
+/* Aros ámbar: los compañeros «adelantados»; si la pelota los toca tras el tiro, offside. */
 function drawOffMarks(c){
   if (G.state !== 'aim' || RPD) return;
-  const dir = G.turn === 0 ? 1 : -1;
-  const shooter = G.drag ? G.drag.i : (G.sel ? G.sel.i : -1);
+  const shooter = G.drag ? G.pieces[G.drag.i] : (G.sel ? G.pieces[G.sel.i] : null);
+  const set = offsideSet(G.turn, G.ball.x, shooter);
   c.save();
   c.setLineDash([5, 4]); c.lineWidth = 2;
   c.strokeStyle = 'rgba(255,205,110,.95)';
-  for (let i = 0; i < G.pieces.length; i++){
-    const p = G.pieces[i];
-    if (p.team !== G.turn || p.keeper || i === shooter) continue;
-    if (dir * (p.x - G.ball.x) <= OFF_MARGIN) continue;
+  for (const p of G.pieces){
+    if (!set.has(p.num) || p.team !== G.turn) continue;
     c.beginPath(); c.arc(p.x, p.y, p.r + 5.5, 0, Math.PI * 2); c.stroke();
   }
   c.restore();
@@ -1392,13 +1404,8 @@ function shoot(i, ux, uy, v, raw){
   G.lastShooter = i;
   ensureAudio();
   G.state = 'sim'; G.simTime = 0; G.drag = null; G.hover = -1; G.sel = null; G.subSel = null;
-  // offside: compañeros que en este momento están más cerca del arco rival que la pelota
-  const dir = G.turn === 0 ? 1 : -1;
-  const off = new Set();
-  for (const q of G.pieces){
-    if (q.team !== G.turn || q.keeper || q === p) continue;
-    if (dir * (q.x - G.ball.x) > OFF_MARGIN) off.add(q.num);
-  }
+  // offside: compañeros en la mitad rival y más cerca del arco rival que la pelota en este momento
+  const off = offsideSet(G.turn, G.ball.x, p);
   G.shot = { team: G.turn, last: null, self: false, opp: false, offside: null, off };
   G.keep = false; G.keepWhy = ''; G.offsideNum = 0;
   acc = 0;
