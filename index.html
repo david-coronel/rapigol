@@ -134,7 +134,7 @@ footer{display:flex; flex-direction:column; gap:4px}
 
   <footer>
     <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
-    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera) · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera); los aros ámbar, al armarte el tiro, señalan a los compañeros que están adelantados · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
   </footer>
 </main>
 
@@ -1330,11 +1330,29 @@ function drawAim(c, ctx){
 }
 
 const ctx = cv.getContext('2d');
+/* Aros ámbar: compañeros que están adelantados respecto de la pelota; si la pelota los toca tras el tiro, offside. */
+function drawOffMarks(c){
+  if (G.state !== 'aim' || RPD) return;
+  const dir = G.turn === 0 ? 1 : -1;
+  const shooter = G.drag ? G.drag.i : (G.sel ? G.sel.i : -1);
+  c.save();
+  c.setLineDash([5, 4]); c.lineWidth = 2;
+  c.strokeStyle = 'rgba(255,205,110,.95)';
+  for (let i = 0; i < G.pieces.length; i++){
+    const p = G.pieces[i];
+    if (p.team !== G.turn || p.keeper || i === shooter) continue;
+    if (dir * (p.x - G.ball.x) <= OFF_MARGIN) continue;
+    c.beginPath(); c.arc(p.x, p.y, p.r + 5.5, 0, Math.PI * 2); c.stroke();
+  }
+  c.restore();
+}
+
 function draw(){
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(bg, 0, 0);
   ctx.setTransform(cvScale, 0, 0, cvScale, 0, 0);
   for (const p of G.pieces) drawPiece(ctx, p);
+  drawOffMarks(ctx);
   drawBall(ctx, G.ball);
   drawAim(ctx, ctx);
 }
