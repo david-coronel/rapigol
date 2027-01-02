@@ -134,7 +134,7 @@ footer{display:flex; flex-direction:column; gap:4px}
 
   <footer>
     <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
-    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (en la mitad rival y más cerca de su arco que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera); los aros ámbar, al armarte el tiro, señalan a los compañeros adelantados (en la mitad rival y más adelante que la pelota): si la pelota los toca, offside; en tu propio campo nunca hay offside · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (mitad rival, más cerca de su arco que la pelota y con a lo sumo un rival entre él y la línea de fondo), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera); los aros ámbar, al armarte el tiro, señalan a los compañeros adelantados (en la mitad rival, más adelante que la pelota y con a lo sumo un rival entre ellos y la línea de fondo): si la pelota los toca, offside; en tu propio campo nunca hay offside · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
   </footer>
 </main>
 
@@ -1331,15 +1331,23 @@ function drawAim(c, ctx){
 }
 
 const ctx = cv.getContext('2d');
-/* Un compañero está «adelantado» si está en la mitad rival y más cerca del arco rival que la pelota.
-   En su propio campo no hay offside (como en el fútbol). El que tira y el arquero no cuentan. */
+/* Un compañero está «adelantado» si:
+   · está en la mitad rival (en su propio campo no hay offside),
+   · está más cerca del arco rival que la pelota, y
+   · entre la línea de fondo rival y él hay 0 o 1 jugador rival (si hay dos o más, está habilitado).
+   El que tira y el arquero no cuentan. */
 function offsideSet(team, ballX, shooter){
   const dir = team === 0 ? 1 : -1, off = new Set();
   for (const q of G.pieces){
     if (q.team !== team || q.keeper || q === shooter) continue;
     if (dir * (q.x - ballX) <= OFF_MARGIN) continue;         // atrás o a la par de la pelota
     if (dir * (q.x - HALFWAY) <= 0) continue;               // en su propio campo no hay offside
-    off.add(q.num);
+    let delante = 0;                                        // rivales entre la línea de fondo y él
+    for (const o of G.pieces){
+      if (o.team === team) continue;
+      if (dir * (o.x - q.x) >= 0) delante++;
+    }
+    if (delante <= 1) off.add(q.num);
   }
   return off;
 }
