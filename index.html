@@ -134,7 +134,7 @@ footer{display:flex; flex-direction:column; gap:4px}
 
   <footer>
     <p class="turn" id="turn">Tu turno: arrastrá una ficha hacia donde quieras golpear y soltá.</p>
-    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
+    <p class="note">Fichas de madera y pelota · un tirón de paleta por turno · el arquero queda fijo · la posesión es del último que tocó la pelota: si la tocás y el rival no la toca después, seguís; si no la tocás en tu turno, pasa el rival · sin paredes, si te pasás de potencia la pelota se va afuera y saca el rival · cada ficha tiene su barra de energía: cuanto más la usás, menos potencia y menos recorrido (agotada, con la barra roja, apenas se mueve) · la pelota golpea a las fichas pero casi no las corre · pegarle muy fuerte puede desviar el tiro: el cono de error crece con la potencia (suave sale derecho) · offside: si tirás y la pelota toca a un compañero que estaba adelantado (más cerca del arco rival que la pelota en ese momento), perdés la posesión en el acto (aunque después entrara al arco o saliera afuera) · hay 4 suplentes por equipo que entran frescos: en tu turno tocá un chip del banco y después el titular que sale · cada partida terminada queda guardada en el cliente: con «🎬 Repetición» se vuelve a ver (▶/⏸ o barra, ⏪/⏩ jugada por jugada, ←/→, velocidad ×0,25 a ×4) · primero en hacer 5 goles.</p>
   </footer>
 </main>
 
@@ -375,7 +375,7 @@ function snapState(){
     pieces: G.pieces.map(p => ({ team: p.team, keeper: p.keeper, num: p.num, x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: p.r, m: p.m, kind: p.kind })),
     ball: { x: G.ball.x, y: G.ball.y, vx: G.ball.vx, vy: G.ball.vy },
     turn: G.turn, score: G.score.slice(), state: G.state, winner: G.winner, goalTeam: G.goalTeam,
-    goalTimer: G.goalTimer, outTimer: G.outTimer, overTimer: G.overTimer, simTime: G.simTime,
+    goalTimer: G.goalTimer, outTimer: G.outTimer, offTimer: G.offTimer, overTimer: G.overTimer, simTime: G.simTime,
     keep: G.keep, keepWhy: G.keepWhy, offsideNum: G.offsideNum, lastShooter: G.lastShooter, shot: G.shot ? { ...G.shot } : null,
     st: [G.st[0].slice(), G.st[1].slice()], xi: [G.xi[0].slice(), G.xi[1].slice()]
   };
@@ -384,7 +384,7 @@ function restoreSnap(s){
   G.pieces = s.pieces.map(p => ({ ...p }));
   G.ball.x = s.ball.x; G.ball.y = s.ball.y; G.ball.vx = s.ball.vx; G.ball.vy = s.ball.vy;
   G.turn = s.turn; G.score = s.score.slice(); G.state = s.state; G.winner = s.winner; G.goalTeam = s.goalTeam;
-  G.goalTimer = s.goalTimer; G.outTimer = s.outTimer; G.overTimer = s.overTimer; G.simTime = s.simTime;
+  G.goalTimer = s.goalTimer; G.outTimer = s.outTimer; G.offTimer = s.offTimer || 0; G.overTimer = s.overTimer; G.simTime = s.simTime;
   G.keep = s.keep; G.keepWhy = s.keepWhy; G.offsideNum = s.offsideNum || 0; G.lastShooter = s.lastShooter;
   G.shot = s.shot ? { ...s.shot } : null;
   G.st[0] = s.st[0].slice(); G.st[1] = s.st[1].slice();
@@ -495,7 +495,7 @@ const G = {
   pieces: [],
   ball: { x: W/2, y: H/2, vx: 0, vy: 0, r: R_BALL, m: M_BALL, kind: 'ball' },
   turn: 0, score: [0, 0], state: 'aim', winner: -1, goalTeam: 0, goalTimer: 0,
-  drag: null, hover: -1, simTime: 0, cpuTimer: 0, outTimer: 0,
+  drag: null, hover: -1, simTime: 0, cpuTimer: 0, outTimer: 0, offTimer: 0,
   ptr: null, sel: null,          // control de 3 clics: último punto del puntero y jugada a medias
   st: [Array(16).fill(1), Array(16).fill(1)],   // energía [equipo][número] (1..15), 1 = fresco, 0 = agotado
   xi: [formNums(opts.form[0]), formNums(opts.form[1])],   // números en cancha por puesto (0 = arco)
@@ -720,6 +720,7 @@ function substep(dt){
   for (const p of ps){ if (!p.keeper) wallsPiece(p); }
   if (opts.walls) wallsBall(b);
   bouncePosts(b);
+  if (G.shot && G.shot.offside !== null) return 3;   // la pelota tocó a un compañero adelantado: se cobra en el acto
 
   if (b.x + R_BALL < PITCH.x && b.y > MOUTH.top && b.y < MOUTH.bot) return 1;              // arco izquierdo → anota ROJO
   if (b.x - R_BALL > PITCH.x + PITCH.w && b.y > MOUTH.top && b.y < MOUTH.bot) return 0;    // arco derecho → anota CELESTE
@@ -1456,6 +1457,24 @@ function showOut(){
     '<div class="sub">La pelota salió de la cancha &nbsp;·&nbsp; saca ' + rival.name + '</div>';
   ov.classList.add('show');
 }
+/* Offside: la pelota tocó a un compañero que estaba adelantado → se corta la jugada ahí mismo. */
+function onOffside(){
+  stopAll(); acc = 0;
+  const s = G.shot || { team: G.turn, offside: 0 };
+  const num = s.offside || 0, team = s.team;
+  G.shot = null; G.keep = false; G.keepWhy = 'offside'; G.offsideNum = num;
+  G.turn = 1 - team;
+  G.state = 'off'; G.offTimer = 0;
+  G.drag = null; G.hover = -1; G.sel = null; G.subSel = null; cv.style.cursor = 'default';
+  showOffside(num, team);
+  sfx(0.4);
+  updateHUD();
+}
+function showOffside(num, team){
+  ov.innerHTML = '<div class="big out" style="color:#ffd27a">¡OFFSIDE!</div>' +
+    '<div class="sub">' + TEAMS[team].name + ' #' + num + ' estaba adelantado &nbsp;·&nbsp; saca ' + TEAMS[1 - team].name + '</div>';
+  ov.classList.add('show');
+}
 /* Devuelve la pelota adentro, cerca de donde salió, sin pisar fichas ni postes. */
 function resetBallInside(x, y){
   const b = G.ball;
@@ -1493,7 +1512,7 @@ function hideOverlay(){ ov.classList.remove('show'); ov.innerHTML = ''; }
 function newMatch(){
   if (!RPD) startRec();            // partida nueva → grabación nueva
   G.score = [0, 0]; G.winner = -1; G.goalTeam = 0; G.goalTimer = 0; G.overTimer = 0;
-  G.shot = null; G.keep = false; G.keepWhy = ''; G.outTimer = 0;
+  G.shot = null; G.keep = false; G.keepWhy = ''; G.outTimer = 0; G.offTimer = 0; G.offsideNum = 0;
   G.st[0].fill(1); G.st[1].fill(1); G.lastShooter = -1;
   G.xi = [formNums(opts.form[0]), formNums(opts.form[1])];
   G.subSel = null;
@@ -1517,6 +1536,7 @@ function updateHUD(){
     case 'over': msg = G.winner === 0 ? '¡Ganó CELESTE!' : '¡Ganó ROJO!'; break;
     case 'goal': msg = '¡Gol de ' + TEAMS[G.goalTeam].name + '!'; break;
     case 'out':  msg = '¡Afuera! La pelota salió de la cancha: saca ' + TEAMS[1 - G.turn].name; break;
+    case 'off':  msg = '¡Offside! ' + TEAMS[1 - G.turn].name + ' #' + G.offsideNum + ' estaba adelantado: pierde la posesión. Saca ' + TEAMS[G.turn].name; break;
     case 'sim':  msg = 'Corriendo la pelota…'; break;
     case 'cpu':  msg = (G.keepWhy === 'offside' ? '¡Offside! ' + TEAMS[1 - G.turn].name + ' #' + G.offsideNum + ' estaba adelantado: pierde la posesión. ' : '')
                        + TEAMS[G.turn].name + ' está pensando el tiro…' + (G.keep ? ' (sigue de turno)' : ''); break;
@@ -1871,7 +1891,7 @@ function tickEngine(dtR){
       acc -= DT;
       const g = stepSim(DT);
       G.simTime += DT;
-      if (g >= 0){ if (g === 2) onOut(); else onGoal(g); break; }
+      if (g >= 0){ if (g === 3) onOffside(); else if (g === 2) onOut(); else onGoal(g); break; }
       if (maxSpeed() < STOP_V){ stopAll(); acc = 0; endShot(); break; }
       if (G.simTime > 16){ stopAll(); acc = 0; endShot(); break; }
     }
@@ -1883,6 +1903,12 @@ function tickEngine(dtR){
       resetBallInside(G.ball.x, G.ball.y);
       G.turn = 1 - G.turn;
       beginTurn();
+    }
+  } else if (G.state === 'off'){
+    G.offTimer += dtR;
+    if (G.offTimer > 1.6){
+      hideOverlay();
+      beginTurn();                    // el turno ya quedó para el rival en onOffside
     }
   } else if (G.state === 'cpu'){
     if (!RPD){                       // en repetición la IA no juega: manda lo grabado
@@ -1958,7 +1984,11 @@ window.__rapi = {
     for (let k = 0; k < (n || 1); k++){
       const g = stepSim(DT);
       G.simTime += DT;
-      if (g >= 0){ if (g === 2){ onOut(); return { res: 'out' }; } onGoal(g); return { res: 'goal', team: g }; }
+      if (g >= 0){
+        if (g === 3){ onOffside(); return { res: 'offside', team: G.turn }; }
+        if (g === 2){ onOut(); return { res: 'out' }; }
+        onGoal(g); return { res: 'goal', team: g };
+      }
       if (maxSpeed() < STOP_V){ stopAll(); endShot(); return { res: 'stopped' }; }
       if (G.simTime > 16){ stopAll(); endShot(); return { res: 'timeout' }; }
     }
